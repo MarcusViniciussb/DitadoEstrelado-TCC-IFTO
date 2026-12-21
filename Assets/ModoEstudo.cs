@@ -6,19 +6,27 @@ using System.Collections.Generic;
 
 // ModoEstudo: tela de consulta do alfabeto em LIBRAS.
 //
-// Mostra uma letra por vez com o desenho de uma mao reproduzindo o sinal.
-// Nas letras com movimento (H, J, K, W, X, Z e C-cedilha) a sequencia
-// gravada e reproduzida em laco, para o usuario ver o gesto completo.
+// Mostra uma letra por vez com uma mao 3D reproduzindo o sinal
+// (MaoCapsulas3D). A mao comeca aberta e se fecha ate a letra; nas letras
+// com movimento (H, J, K, W, X, Z e C-cedilha) o movimento gravado e
+// reproduzido em seguida. Tudo em laco, para o usuario ver o gesto completo.
+// Arrastar sobre a mao gira a camera; ao soltar, ela volta ao angulo padrao.
 //
 // A mao e montada a partir dos 21 pontos do banco de sinais do jogo
-// (MeuAlfabeto.asset): a palma e os dedos sao desenhados como faixas
-// arredondadas com contorno, formando uma silhueta em vez de um traco.
+// (MeuAlfabeto.asset), os mesmos que o reconhecedor usa como padrao.
+//
+// Com 'usarMao3D' desligado, ou numa letra sem amostras gravadas, a tela
+// volta ao desenho de referencia (Resources/SinaisLibras) e, na falta dele,
+// a silhueta 2D desenhada a partir dos pontos.
 //
 // O usuario tambem pode praticar: se ele fizer o sinal da letra exibida
 // diante da camera, a tela avisa com som e destaque verde.
 public class ModoEstudo : MonoBehaviour
 {
     const string ALFABETO = "ABCDEFGHIJKLMNOPQRSTUVWXYZÇ";
+
+    [Tooltip("Mostra o sinal com a mao 3D animada. Desligado, volta ao desenho de referencia")]
+    public bool usarMao3D = true;
 
     // A mao e montada em 6 pecas independentes (palma e os cinco dedos).
     // Cada peca tem contorno proprio e as pecas sao reordenadas por
@@ -77,6 +85,14 @@ public class ModoEstudo : MonoBehaviour
 
     // Guarda as imagens ja convertidas, para nao refazer a cada troca de letra
     readonly Dictionary<string, Sprite> fotosCarregadas = new Dictionary<string, Sprite>();
+    TextMeshProUGUI creditoDaFonte;
+
+    // Mao 3D (criada na primeira letra que a usa)
+    MaoCapsulas3D mao3D;
+    RawImage      imagemMao3D;
+    bool usandoMao3D       = false;
+    bool usandoSilhueta2D  = false;
+    bool usarMao3DAnterior = true;
 
     // ── Criacao da tela ─────────────────────────────────────────────────────
 
@@ -139,10 +155,25 @@ public class ModoEstudo : MonoBehaviour
         fotoDoSinal.raycastTarget  = false;
         fotoDoSinal.gameObject.SetActive(false);
 
+        // Imagem onde aparece a mao 3D (a textura e ligada quando a mao e criada)
+        var goMao = new GameObject("Mao3D", typeof(RectTransform));
+        goMao.layer = 5;
+        var rtMao = goMao.GetComponent<RectTransform>();
+        rtMao.SetParent(areaDaMao, false);
+        rtMao.anchorMin = Vector2.zero;
+        rtMao.anchorMax = Vector2.one;
+        rtMao.offsetMin = new Vector2(10, 10);
+        rtMao.offsetMax = new Vector2(-10, -10);
+        imagemMao3D = goMao.AddComponent<RawImage>();
+        imagemMao3D.raycastTarget = true; // recebe o arraste que gira a mao
+        PrepararArrasteDaMao(goMao);
+        goMao.SetActive(false);
+
         // Credito da fonte dos desenhos do alfabeto (pequeno, no rodape)
         var fonte = UIFabrica.CriarTexto(transform, "FonteCredito", "Fonte: libras.com.br (2026)",
             22f, new Color(1f, 1f, 1f, 0.55f), new Vector2(0, 14), new Vector2(700, 34), false);
         UIFabrica.Ancorar(fonte, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
+        creditoDaFonte = fonte;
 
         aviso = UIFabrica.CriarTexto(areaDaMao, "Aviso", "",
             34f, new Color(1f, 1f, 1f, 0.8f), Vector2.zero, new Vector2(500, 220), false);
@@ -179,6 +210,34 @@ public class ModoEstudo : MonoBehaviour
             Vector2.zero, new Vector2(66, 66), UIFabrica.Seta());
         icone.rectTransform.localEulerAngles = new Vector3(0, 0, giro);
         icone.raycastTarget = false;
+    }
+
+    // Arrastar o dedo (ou o mouse) sobre a mao gira a camera em volta dela
+    void PrepararArrasteDaMao(GameObject alvo)
+    {
+        var gatilho = alvo.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+
+        var inicio = new UnityEngine.EventSystems.EventTrigger.Entry
+            { eventID = UnityEngine.EventSystems.EventTriggerType.BeginDrag };
+        inicio.callback.AddListener(_ => { if (mao3D != null) mao3D.ComecarArraste(); });
+        gatilho.triggers.Add(inicio);
+
+        var arraste = new UnityEngine.EventSystems.EventTrigger.Entry
+            { eventID = UnityEngine.EventSystems.EventTriggerType.Drag };
+        arraste.callback.AddListener(dados =>
+        {
+            var ponteiro = dados as UnityEngine.EventSystems.PointerEventData;
+            if (mao3D == null || ponteiro == null) return;
+            // Mesma sensacao de giro em qualquer resolucao de tela
+            float escala = 1080f / Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height));
+            mao3D.Arrastar(ponteiro.delta * escala);
+        });
+        gatilho.triggers.Add(arraste);
+
+        var fim = new UnityEngine.EventSystems.EventTrigger.Entry
+            { eventID = UnityEngine.EventSystems.EventTriggerType.EndDrag };
+        fim.callback.AddListener(_ => { if (mao3D != null) mao3D.TerminarArraste(); });
+        gatilho.triggers.Add(fim);
     }
 
     // ── Montagem das pecas da mao ───────────────────────────────────────────
@@ -338,11 +397,16 @@ public class ModoEstudo : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.RightArrow)) ProximaLetra();
         if (Input.GetKeyDown(KeyCode.LeftArrow))  LetraAnterior();
 
-        // Reproduz a sequencia de movimento em laco, com pausa no fim
-        // (so quando a mao desenhada esta em uso, e nao a foto)
-        bool usandoFoto = fotoDoSinal != null && fotoDoSinal.gameObject.activeSelf;
+        // Ligar ou desligar a mao 3D pelo Inspector vale na hora
+        if (usarMao3D != usarMao3DAnterior)
+        {
+            usarMao3DAnterior = usarMao3D;
+            CarregarLetra();
+        }
 
-        if (!usandoFoto && quadros.Count > 1 && Time.unscaledTime >= tempoDoProximoQuadro)
+        // Reproduz a sequencia de movimento em laco, com pausa no fim
+        // (so na silhueta 2D; a mao 3D se anima sozinha)
+        if (usandoSilhueta2D && quadros.Count > 1 && Time.unscaledTime >= tempoDoProximoQuadro)
         {
             quadroAtual = (quadroAtual + 1) % quadros.Count;
             tempoDoProximoQuadro = Time.unscaledTime +
@@ -459,11 +523,25 @@ public class ModoEstudo : MonoBehaviour
                     break;
                 }
 
-        // Imagem de referencia tem prioridade sobre o desenho
-        bool temFoto = CarregarFoto(letra);
         bool temSinal = quadros.Count > 0;
 
-        MostrarMao(temSinal && !temFoto);
+        // A mao 3D vem primeiro; sem ela, a imagem de referencia tem
+        // prioridade sobre a silhueta 2D
+        usandoMao3D = usarMao3D && temSinal && MostrarMao3D(letra, banco);
+        bool temFoto = !usandoMao3D && CarregarFoto(letra);
+        if (usandoMao3D) fotoDoSinal.gameObject.SetActive(false);
+        usandoSilhueta2D = temSinal && !temFoto && !usandoMao3D;
+
+        if (!usandoMao3D)
+        {
+            if (mao3D != null) mao3D.Exibir(false);
+            imagemMao3D.gameObject.SetActive(false);
+        }
+
+        // O credito e dos desenhos de referencia: so aparece junto com eles
+        creditoDaFonte.gameObject.SetActive(temFoto);
+
+        MostrarMao(usandoSilhueta2D);
         aviso.gameObject.SetActive(!temSinal && !temFoto);
         // A pratica depende das amostras gravadas, nao da imagem
         textoPratica.gameObject.SetActive(temSinal);
@@ -480,7 +558,7 @@ public class ModoEstudo : MonoBehaviour
         textoPratica.text  = "Faça o sinal para praticar";
         textoPratica.color = new Color(1f, 1f, 1f, 0.6f);
 
-        if (temSinal && !temFoto)
+        if (usandoSilhueta2D)
         {
             PrepararEscala();
             DesenharQuadro(quadros[0]);
@@ -490,6 +568,65 @@ public class ModoEstudo : MonoBehaviour
     void MostrarMao(bool visivel)
     {
         foreach (var parte in partes) parte.raiz.gameObject.SetActive(visivel);
+    }
+
+    // Mostra a letra com a mao 3D. Letra parada: a amostra mais central do
+    // banco. Letra com movimento: a gravacao mais central. Devolve false se a
+    // letra nao tiver amostras (a tela entao usa a imagem de referencia).
+    bool MostrarMao3D(string letra, AlfabetoData banco)
+    {
+        if (banco == null) return false;
+
+        var gravacoes = new List<List<Vector3[]>>();
+        if (banco.sinaisDinamicos != null)
+            foreach (var sinal in banco.sinaisDinamicos)
+            {
+                if (sinal.nome != letra || sinal.quadros == null || sinal.quadros.Count < 2) continue;
+                var g = new List<Vector3[]>(sinal.quadros.Count);
+                foreach (var q in sinal.quadros)
+                    if (q.pontos != null && q.pontos.Length >= 21) g.Add(q.pontos);
+                if (g.Count >= 2) gravacoes.Add(g);
+            }
+
+        var amostras = new List<Vector3[]>();
+        if (gravacoes.Count == 0 && banco.letrasGravadas != null)
+            foreach (var padrao in banco.letrasGravadas)
+                if (padrao.nome == letra && padrao.pontosNormalizados != null &&
+                    padrao.pontosNormalizados.Length >= 21)
+                    amostras.Add(padrao.pontosNormalizados);
+
+        if (gravacoes.Count == 0 && amostras.Count == 0) return false;
+
+        if (mao3D == null)
+        {
+            int lado = Mathf.Clamp(
+                Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.6f), 384, 1024);
+            mao3D = MaoCapsulas3D.Criar(lado);
+            mao3D.CalibrarComBanco(banco);
+            imagemMao3D.texture = mao3D.Textura;
+        }
+
+        mao3D.Exibir(true);
+        mao3D.TocarSinal(gravacoes.Count > 0
+            ? mao3D.GravacaoCentral(gravacoes)
+            : new List<Vector3[]> { mao3D.AmostraCentral(amostras) });
+
+        imagemMao3D.gameObject.SetActive(true);
+        // O brilho de acerto fica atras da mao; o aviso, na frente
+        brilhoAcerto.transform.SetAsFirstSibling();
+        aviso.transform.SetAsLastSibling();
+        return true;
+    }
+
+    // A camera da mao 3D so trabalha enquanto esta tela esta aberta
+    void OnDisable()
+    {
+        if (mao3D != null) mao3D.Exibir(false);
+    }
+
+    void OnDestroy()
+    {
+        if (mao3D != null) Destroy(mao3D.gameObject);
     }
 
     // Procura uma imagem da letra em Assets/Resources/SinaisLibras

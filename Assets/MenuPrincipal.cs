@@ -41,10 +41,6 @@ public class MenuPrincipal : MonoBehaviour
     public Vector2 off3dPC;
     public Vector2 off3dTablet;
 
-    [Header("Logo Universo IF (canto superior; desmarque para remover)")]
-    public bool mostrarLogo = true;
-    GameObject logoUniverso;
-
     [Header("Senha da area do professor (modo treinamento)")]
     public string senhaAdmin = "1234";
 
@@ -104,7 +100,6 @@ public class MenuPrincipal : MonoBehaviour
     {
         ConstruirMenu();
         ConstruirHud();
-        CriarLogo();
     }
 
     void Start()
@@ -125,7 +120,6 @@ public class MenuPrincipal : MonoBehaviour
         AplicarOrientacao();
 
         AbrirMenu();
-        TrazerLogoAFrente();
         GerenciadorDeAudio.TocarMusica();
         // O jogador pode ter desligado a música na última vez - reflete no ícone
         riscoSom.SetActive(!GerenciadorDeAudio.MusicaLigada);
@@ -453,28 +447,6 @@ public class MenuPrincipal : MonoBehaviour
         var back = rtJogar.Find("IconeVoltar");
         if (play != null) play.gameObject.SetActive(!voltar);
         if (back != null) back.gameObject.SetActive(voltar);
-    }
-
-    void CriarLogo()
-    {
-        if (!mostrarLogo) return;
-        var logo = UIFabrica.CriarImagem(transform, "LogoUniverso", Color.white,
-            new Vector2(0, -16), new Vector2(150, 129), Resources.Load<Sprite>("ui/logo_universo"));
-        logo.preserveAspect = true; logo.raycastTarget = false;
-        UIFabrica.Ancorar(logo, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-        logoUniverso = logo.gameObject;
-    }
-
-    void TrazerLogoAFrente() { if (logoUniverso != null) logoUniverso.transform.SetAsLastSibling(); }
-
-    // Ajuste especifico do modo estudo (logo menor e mais no topo, para nao
-    // cobrir o titulo APRENDA OS SINAIS) sem afetar os outros modos.
-    void AjustarLogo(bool estudo)
-    {
-        if (logoUniverso == null) return;
-        var rt = (RectTransform)logoUniverso.transform;
-        rt.sizeDelta        = estudo ? new Vector2(86, 74)  : new Vector2(100, 86);
-        rt.anchoredPosition = estudo ? new Vector2(0, -4)   : new Vector2(0, -8);
     }
 
     void ConstruirHud()
@@ -956,7 +928,6 @@ public class MenuPrincipal : MonoBehaviour
             telaEstudo = ModoEstudo.Criar(transform, controlador, FecharEstudo);
         telaMenu.SetActive(false);
         telaEstudo.Abrir(telaHorizontal);
-        TrazerLogoAFrente(); AjustarLogo(true);
     }
 
     void FecharEstudo()
@@ -1064,7 +1035,6 @@ public class MenuPrincipal : MonoBehaviour
         if (painelPalavra   != null) painelPalavra.SetActive(false);
         if (botaoPular      != null) botaoPular.SetActive(false);
         if (botaoPularLetra != null) botaoPularLetra.SetActive(false);
-        TrazerLogoAFrente(); AjustarLogo(false);
     }
 
     void FecharMenu()
@@ -1074,7 +1044,6 @@ public class MenuPrincipal : MonoBehaviour
         botaoMenuHud.SetActive(false);   // MENU agora faz parte da faixa HUD
         if (botaoSom != null) botaoSom.SetActive(false); // SOM tambem esta na faixa
         if (headerBar != null) headerBar.SetActive(true);
-        TrazerLogoAFrente(); AjustarLogo(false);
 
         // No jogo, o som volta para baixo do botão MENU
         if (botaoSom != null)

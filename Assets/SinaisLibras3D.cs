@@ -9,8 +9,9 @@ using System.Collections.Generic;
 // e o movimento. Referencias consultadas: videos do dicionario do INES e do
 // professor do Sing Libras, e os desenhos em Resources/SinaisLibras.
 //
-// Tudo esta na visao do usuario diante da camera do jogo, em espelho:
-// -X e o lado do corpo (e do polegar), +Y e para cima, -Z e para quem olha.
+// Eixos das poses: -X e o lado do corpo de quem sinaliza (e do polegar, com a
+// palma de frente), +Y e para cima, -Z e para quem olha. Na tela, a
+// MaoCapsulas3D poe o -X a DIREITA: e a mao direita de uma pessoa de frente.
 public static class SinaisLibras3D
 {
     public class Sinal
@@ -213,7 +214,9 @@ public static class SinaisLibras3D
         t["W"] = new Sinal { movimento = MoverW, duracao = 0.8f };
         t["X"] = new Sinal { movimento = MoverX, duracao = 1.0f };
         t["Ç"] = new Sinal { movimento = MoverCedilha, duracao = 1.3f };
-        t["J"] = new Sinal { movimento = MoverJ, duracao = 1.7f, pontoDoRastro = 20 };
+        // O J nao deixa rastro: visto de frente, o gancho vai para a direita e o
+        // traco pareceria a letra ao contrario
+        t["J"] = new Sinal { movimento = MoverJ, duracao = 1.7f };
         t["Z"] = new Sinal { movimento = MoverZ, duracao = 2.0f, pontoDoRastro = 8 };
         return t;
     }
@@ -302,7 +305,8 @@ public static class SinaisLibras3D
     static PoseDaMao MoverZ(float m)
     {
         var p = Mao("Z", V(-0.10f, 0.93f, -0.35f), V(-0.22f, -0.35f, -0.91f), V(-0.14f, 0.97f, -0.20f));
-        const float L = 0.72f, H = 0.62f;
+        // L negativo: o traco comeca a esquerda da tela, e o Z sai legivel
+        const float L = -0.72f, H = 0.62f;
         Vector3 ponta;
         if      (m < 0.30f) ponta = Vector3.Lerp(V(-L,  H, 0f), V( L,  H, 0f), Suave(m / 0.30f));
         else if (m < 0.70f) ponta = Vector3.Lerp(V( L,  H, 0f), V(-L, -H, 0f), Suave((m - 0.30f) / 0.40f));

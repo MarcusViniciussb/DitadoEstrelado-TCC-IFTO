@@ -61,7 +61,7 @@ Shader "DitadoEstrelado/MaoCapsula"
             float4 _Olho, _EixoX, _EixoY, _EixoZ; // camera
             float4 _Volta;      // esfera que envolve a mao (centro, raio)
             float  _Pixel;      // tamanho de um pixel a distancia 1
-            float4 _Rastro[24]; // caminho da ponta do dedo na imagem (J e Z)
+            float4 _Rastro[24]; // caminho da ponta do dedo na imagem (Z)
             float4 _CorRastro;
             float  _ForcaRastro; // 0 = sem rastro
 

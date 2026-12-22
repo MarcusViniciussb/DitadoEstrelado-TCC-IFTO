@@ -24,6 +24,7 @@ Shader "DitadoEstrelado/MaoCapsula"
         _CorManga   ("Manga",          Color) = (0.20, 0.45, 0.92, 1)
         _CorPunho   ("Punho da manga", Color) = (0.96, 0.97, 1.00, 1)
         _CorContorno("Contorno",       Color) = (0.36, 0.17, 0.13, 1)
+        _CorRastro  ("Rastro do dedo", Color) = (1.00, 0.85, 0.25, 1)
         _Contorno   ("Espessura do contorno", Float) = 0.022
     }
 
@@ -60,6 +61,9 @@ Shader "DitadoEstrelado/MaoCapsula"
             float4 _Olho, _EixoX, _EixoY, _EixoZ; // camera
             float4 _Volta;      // esfera que envolve a mao (centro, raio)
             float  _Pixel;      // tamanho de um pixel a distancia 1
+            float4 _Rastro[24]; // caminho da ponta do dedo na imagem (J e Z)
+            float4 _CorRastro;
+            float  _ForcaRastro; // 0 = sem rastro
 
             struct saida { float4 pos : SV_POSITION; float2 xy : TEXCOORD0; };
 
@@ -102,7 +106,7 @@ Shader "DitadoEstrelado/MaoCapsula"
                 float3 q = p - _Pulso.xyz;
                 float  y = dot(q, _Braco.xyz);
                 float  r = length(q - _Braco.xyz * y);
-                float2 m = float2(r - 0.235 - 0.03 * saturate(y - 0.4), abs(y - 2.2) - 1.78);
+                float2 m = float2(r - 0.235 - 0.03 * saturate(y - 0.4), abs(y - 5.2) - 4.78);
                 float2 c = float2(r - 0.250, abs(y - 0.36) - 0.055);
                 return float2(min(max(m.x, m.y), 0.0) + length(max(m, 0.0)) - 0.03,
                               min(max(c.x, c.y), 0.0) + length(max(c, 0.0)) - 0.045);
@@ -213,7 +217,25 @@ Shader "DitadoEstrelado/MaoCapsula"
                 return lerp(cor, _CorContorno.rgb, risco * 0.80);
             }
 
-            fixed4 frag (saida i) : SV_Target
+            // Traco que o dedo deixa no ar: por cima da mao, para a letra
+            // desenhada nunca ficar escondida
+            float4 comRastro (float4 mao, float2 xy)
+            {
+                if (_ForcaRastro <= 0.0) return mao;
+                float d = 10.0;
+                [loop] for (int k = 0; k < 23; k++)
+                {
+                    float2 pa = xy - _Rastro[k].xy, ba = _Rastro[k + 1].xy - _Rastro[k].xy;
+                    d = min(d, length(pa - ba * saturate(dot(pa, ba) / max(dot(ba, ba), 1e-6))));
+                }
+                float px = fwidth(xy.x);
+                float a = (1.0 - smoothstep(0.026 - px, 0.026 + px, d)) * _ForcaRastro;
+                float total = a + mao.a * (1.0 - a);
+                float3 cor = (_CorRastro.rgb * a + mao.rgb * mao.a * (1.0 - a)) / max(total, 1e-4);
+                return float4(cor, total);
+            }
+
+            float4 desenharMao (saida i)
             {
                 float3 ro = _Olho.xyz;
                 float3 rd = normalize(_EixoZ.xyz + _EixoX.xyz * i.xy.x + _EixoY.xyz * i.xy.y);
@@ -222,7 +244,7 @@ Shader "DitadoEstrelado/MaoCapsula"
                 float3 oc = ro - _Volta.xyz;
                 float b = dot(oc, rd);
                 float delta = b * b - dot(oc, oc) + _Volta.w * _Volta.w;
-                if (delta <= 0.0) return fixed4(_CorContorno.rgb, 0);
+                if (delta <= 0.0) return float4(_CorContorno.rgb, 0);
                 delta = sqrt(delta);
                 float t = max(-b - delta, 0.0), fim = -b + delta;
 
@@ -260,7 +282,12 @@ Shader "DitadoEstrelado/MaoCapsula"
                 // A manga sai pela borda da imagem: some aos poucos
                 float2 margem = 1.0 - abs(i.xy);
                 cor.a *= smoothstep(0.0, 0.05, min(margem.x, margem.y));
-                return fixed4(saturate(cor));
+                return saturate(cor);
+            }
+
+            fixed4 frag (saida i) : SV_Target
+            {
+                return comRastro(desenharMao(i), i.xy);
             }
             ENDCG
         }

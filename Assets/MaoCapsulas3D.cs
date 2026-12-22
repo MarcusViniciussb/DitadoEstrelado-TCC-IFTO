@@ -4,32 +4,29 @@ using System.Collections.Generic;
 // MaoCapsulas3D: mao 3D usada no modo "Aprenda os sinais" no lugar do desenho
 // de referencia.
 //
-// Nao ha modelo de terceiros nem esqueleto animado. A mao e uma superficie
-// unica e lisa, calculada no shader MaoCapsula a partir das 21 articulacoes
-// do MediaPipe: este script converte os pontos do banco (MeuAlfabeto.asset)
-// em pose, da a ela proporcoes de mao cheinha (palma larga, dedos grossos e
-// um pouco mais curtos) e envia as articulacoes ao shader. Sao os mesmos
-// pontos que o reconhecedor usa como padrao de cada letra. Assim o que o
-// aluno estuda e o que o jogo espera dele.
+// Nao ha modelo de terceiros nem malha. A mao e uma superficie unica e lisa,
+// calculada no shader MaoCapsula a partir de 21 articulacoes. Quem diz onde
+// elas estao e a PoseDaMao: ossos de tamanho fixo e juntas que so dobram ate
+// onde uma mao dobra. As poses e os movimentos de cada letra ficam em
+// SinaisLibras3D.
 //
-// A mao fica longe do cenario, numa camada propria, e uma camera so dela
+// A mao aparece como o usuario se ve na tela do jogo (imagem espelhada).
+//
+// Ela fica longe do cenario, numa camada propria, e uma camera so dela
 // desenha numa RenderTexture (Textura), exibida pela interface.
 //
 // Uso:
-//   CalibrarComBanco(banco)   uma vez: tamanho dos ossos e pose de mao aberta
-//   TocarSinal(quadros)       anima de mao aberta ate a letra, em laco
-//   MostrarPontos(pontos)     mostra uma pose avulsa (ex.: pontos ao vivo)
+//   TocarLetra(letra)         anima de mao aberta ate a letra, em laco
+//   MostrarPontos(pontos)     mostra 21 pontos avulsos (ex.: pontos ao vivo)
 public class MaoCapsulas3D : MonoBehaviour
 {
-    [Header("Pontos do banco para o espaco 3D")]
+    [Header("Pontos do banco para o espaco 3D (so em MostrarPontos)")]
     [Tooltip("O eixo X do banco e fracao da LARGURA do quadro 4:3 e o Y, da ALTURA: este fator devolve a proporcao real da mao")]
     public float escalaHorizontal = 4f / 3f;
     [Tooltip("A profundidade do MediaPipe vem achatada. 2,6 foi o valor que deixou o comprimento dos ossos mais constante entre as amostras do banco")]
     public float escalaProfundidade = 2.6f;
     [Tooltip("Mostra a mao como o usuario se ve na tela do jogo (imagem espelhada)")]
     public bool espelhar = true;
-    [Tooltip("Reconstroi cada dedo com o tamanho medio dos ossos no banco, usando so a DIRECAO de cada osso gravado. Tira o efeito do ruido de profundidade")]
-    public bool comprimentosFixos = true;
 
     [Header("Formato da mao")]
     [Tooltip("Grossura dos dedos e da palma")]
@@ -41,14 +38,17 @@ public class MaoCapsulas3D : MonoBehaviour
 
     [Header("Animacao (segundos)")]
     public float esperaNaMaoAberta = 0.4f;
-    public float duracaoAteALetra  = 1.0f;
-    public float pausaNaLetra      = 1.8f;
-    public float duracaoDaVolta    = 0.6f;
-    public float quadrosPorSegundo = 15f;
+    public float duracaoAteALetra  = 1.1f;
+    public float pausaNaLetra      = 2.0f;
+    [Tooltip("Letras com movimento: parada na posicao inicial, antes de mover")]
+    public float pausaAntesDoMovimento = 0.45f;
+    [Tooltip("Letras com movimento: parada na posicao final")]
+    public float pausaDepoisDoMovimento = 1.1f;
+    public float duracaoDaVolta    = 0.8f;
 
     [Header("Camera")]
-    [Tooltip("Giro em torno do eixo vertical (graus). Um pouco de lado ajuda a ler a profundidade")]
-    public float giroHorizontal = -14f;
+    [Tooltip("Giro em torno do eixo vertical (graus). Um pouco do lado do polegar, para ele nunca sumir atras dos dedos")]
+    public float giroHorizontal = 8f;
     [Tooltip("Inclinacao da camera, de cima para baixo (graus)")]
     public float giroVertical   = 8f;
     public float campoDeVisao   = 22f;
@@ -61,6 +61,8 @@ public class MaoCapsulas3D : MonoBehaviour
     public Color corManga    = new Color(0.20f, 0.45f, 0.92f, 1f);
     public Color corPunho    = new Color(0.96f, 0.97f, 1.00f, 1f);
     public Color corContorno = new Color(0.36f, 0.17f, 0.13f, 1f);
+    [Tooltip("Traco que a ponta do dedo deixa no J e no Z, letras desenhadas no ar")]
+    public Color corRastro   = new Color(1.00f, 0.85f, 0.25f, 1f);
 
     public RenderTexture Textura { get; private set; }
 
@@ -81,32 +83,14 @@ public class MaoCapsulas3D : MonoBehaviour
     };
 
     // Tamanho medio de cada osso dos dedos (indice = articulacao da ponta do
-    // osso; o osso liga i-1 a i). Valores medidos no banco do projeto, usados
-    // ate CalibrarComBanco medir de novo.
-    readonly float[] comprimento =
+    // osso; o osso liga i-1 a i). Medianas medidas no banco do projeto.
+    static readonly float[] comprimento =
     {
         0f, 0f, 0.396f, 0.326f, 0.299f,
         0f, 0.486f, 0.321f, 0.246f,
         0f, 0.565f, 0.352f, 0.253f,
         0f, 0.544f, 0.313f, 0.243f,
         0f, 0.414f, 0.227f, 0.202f
-    };
-
-    // Letra B mais central do banco, ja corrigida: base da mao aberta caso o
-    // banco nao tenha amostras de B
-    static readonly Vector3[] B_RESERVA =
-    {
-        new Vector3( 0.000f, 0.000f,  0.000f), new Vector3(-0.290f, 0.100f, -0.274f),
-        new Vector3(-0.530f, 0.363f, -0.383f), new Vector3(-0.428f, 0.640f, -0.469f),
-        new Vector3(-0.228f, 0.781f, -0.558f), new Vector3(-0.508f, 0.857f, -0.178f),
-        new Vector3(-0.596f, 1.207f, -0.350f), new Vector3(-0.632f, 1.424f, -0.506f),
-        new Vector3(-0.658f, 1.613f, -0.624f), new Vector3(-0.331f, 0.921f, -0.207f),
-        new Vector3(-0.432f, 1.321f, -0.351f), new Vector3(-0.486f, 1.578f, -0.508f),
-        new Vector3(-0.523f, 1.790f, -0.625f), new Vector3(-0.149f, 0.895f, -0.274f),
-        new Vector3(-0.230f, 1.279f, -0.437f), new Vector3(-0.285f, 1.525f, -0.593f),
-        new Vector3(-0.330f, 1.734f, -0.702f), new Vector3( 0.067f, 0.803f, -0.367f),
-        new Vector3( 0.016f, 1.105f, -0.532f), new Vector3(-0.027f, 1.297f, -0.620f),
-        new Vector3(-0.066f, 1.478f, -0.680f)
     };
 
     // ── Desenho ─────────────────────────────────────────────────────────────
@@ -123,11 +107,18 @@ public class MaoCapsulas3D : MonoBehaviour
     readonly Vector4[] unhaEixo  = new Vector4[5];
 
     // ── Estado da animacao ──────────────────────────────────────────────────
-    Vector3[] poseAberta;                                  // ja corrigida
-    readonly List<Vector3[]> sequencia = new List<Vector3[]>(); // ja corrigidas
+    readonly Vector3[] pontosDaPose = new Vector3[21];
+    readonly Vector3[] dorsosDaPose = new Vector3[5];
+    SinaisLibras3D.Sinal sinal;    // letra em exibicao
     bool  tocando = false;
     float inicioDoCiclo = 0f;
-    float sinalDaPalma = 1f; // +1 se Cross(lado, cima) aponta para o lado da palma
+
+    // Caminho da ponta do dedo nas letras desenhadas no ar (J e Z)
+    const int PONTOS_DO_RASTRO = 24;
+    readonly Vector3[] caminhoDoRastro = new Vector3[PONTOS_DO_RASTRO];
+    readonly Vector4[] rastroNaImagem  = new Vector4[PONTOS_DO_RASTRO];
+    float quantoDoRastro = 0f;     // 0 = nada desenhado, 1 = caminho inteiro
+    float forcaDoRastro  = 0f;     // some aos poucos no fim do ciclo
 
     // ── Enquadramento e giro da camera ──────────────────────────────────────
     // Um enquadramento para a mao aberta e outro para a letra: a camera
@@ -136,10 +127,11 @@ public class MaoCapsulas3D : MonoBehaviour
     struct Enquadramento
     {
         public Vector3 centro;
-        public float distancia, meiaProfundidade;
+        public float distancia, meiaAbertura;
     }
     Enquadramento enqAberto, enqLetra;
     float pesoDaLetra = 0f; // 0 = enquadra a mao aberta, 1 = a letra
+    float recuoNoCaminho = 0f; // quanto a camera recua entre uma e outra
     float   giroExtraH = 0f, giroExtraV = 0f; // vindo do arraste do usuario
     bool    arrastando = false;
     float   tempoDoUltimoArraste = -100f;
@@ -169,8 +161,6 @@ public class MaoCapsulas3D : MonoBehaviour
 
     void Construir(int tamanhoDaTextura)
     {
-        DefinirMaoAberta(B_RESERVA);
-
         var go = new GameObject("Mao");
         go.layer = CAMADA;
         raizDaMao = go.transform;
@@ -214,8 +204,8 @@ public class MaoCapsulas3D : MonoBehaviour
         foreach (var outra in Camera.allCameras)
             if (outra != camera3D) outra.cullingMask &= ~(1 << CAMADA);
 
-        enqAberto = enqLetra = CalcularEnquadramento(new List<Vector3[]> { poseAberta });
-        AplicarPose(poseAberta);
+        enqAberto = enqLetra = Enquadrar(new List<PoseDaMao> { SinaisLibras3D.Aberta });
+        AplicarPose(SinaisLibras3D.Aberta);
         PosicionarCamera();
     }
 
@@ -268,7 +258,6 @@ public class MaoCapsulas3D : MonoBehaviour
     // dedos deixam de "esticar e encolher" com o ruido da profundidade.
     Vector3[] FixarComprimentos(Vector3[] p)
     {
-        if (!comprimentosFixos) return p;
         var q = (Vector3[])p.Clone();
         for (int i = 2; i < 21; i++)
         {
@@ -313,198 +302,43 @@ public class MaoCapsulas3D : MonoBehaviour
         return Quaternion.LookRotation(frente, cima);
     }
 
-    // Interpola duas poses girando a palma de verdade (Slerp) e misturando a
-    // forma da mao no referencial da palma. Uma mistura direta dos pontos
-    // encolheria a mao no meio de um giro grande (ex.: de B para Q).
-    static Vector3[] Interpolar(Vector3[] a, Vector3[] b, float t)
-    {
-        if (t <= 0f) return a;
-        if (t >= 1f) return b;
-        Quaternion ga = GiroDaPalma(a), gb = GiroDaPalma(b);
-        Quaternion g  = Quaternion.Slerp(ga, gb, t);
-        Quaternion ia = Quaternion.Inverse(ga), ib = Quaternion.Inverse(gb);
-        var r = new Vector3[21];
-        for (int i = 0; i < 21; i++)
-            r[i] = g * Vector3.Lerp(ia * a[i], ib * b[i], t);
-        return r;
-    }
-
-    // Mao aberta: parte de uma letra B (dedos juntos e esticados) e afasta o
-    // polegar, que no B fica dobrado sobre a palma
-    Vector3[] MontarMaoAberta(Vector3[] b)
-    {
-        Quaternion giro = GiroDaPalma(b);
-        Quaternion inverso = Quaternion.Inverse(giro);
-
-        // Lado da palma no referencial local (Z). Na letra B a palma fica
-        // voltada para a camera, e a camera olha para +Z.
-        Vector3 frenteLocal = Vector3.forward * sinalDaPalma;
-
-        var p = (Vector3[])b.Clone();
-        Vector3 local = inverso * p[1];
-        Vector3[] direcoes =
-        {
-            new Vector3(0.80f, 0.50f, 0f) + frenteLocal * 0.28f,
-            new Vector3(0.62f, 0.72f, 0f) + frenteLocal * 0.26f,
-            new Vector3(0.45f, 0.86f, 0f) + frenteLocal * 0.20f
-        };
-        for (int k = 0; k < 3; k++)
-        {
-            local += direcoes[k].normalized * comprimento[2 + k];
-            p[2 + k] = giro * local;
-        }
-        return p;
-    }
-
-    // Mede no banco o tamanho medio dos ossos e monta a mao aberta a partir
-    // da amostra de B mais central
-    public void CalibrarComBanco(AlfabetoData banco)
-    {
-        if (banco == null || banco.letrasGravadas == null) return;
-
-        var todas = new List<Vector3[]>();
-        var bs    = new List<Vector3[]>();
-        foreach (var l in banco.letrasGravadas)
-        {
-            if (l.pontosNormalizados == null || l.pontosNormalizados.Length < 21) continue;
-            var c = Corrigir(l.pontosNormalizados);
-            todas.Add(c);
-            if (l.nome == "B") bs.Add(c);
-        }
-
-        if (todas.Count >= 5)
-        {
-            var valores = new List<float>(todas.Count);
-            for (int i = 2; i < 21; i++)
-            {
-                if (i % 4 == 1) continue;
-                valores.Clear();
-                foreach (var p in todas) valores.Add((p[i] - p[i - 1]).magnitude);
-                valores.Sort();
-                comprimento[i] = valores[valores.Count / 2]; // mediana
-            }
-        }
-
-        DefinirMaoAberta((bs.Count > 0) ? bs[IndiceMaisCentral(bs)] : B_RESERVA);
-    }
-
-    void DefinirMaoAberta(Vector3[] b)
-    {
-        // Para que lado fica a palma: na letra B ela esta voltada para a
-        // camera, que olha para +Z. Com a imagem espelhada a mao vira a outra
-        // (direita <-> esquerda), por isso o lado e medido e nao suposto.
-        Quaternion giro = GiroDaPalma(b);
-        sinalDaPalma = (Vector3.Dot(giro * Vector3.forward, Vector3.back) >= 0f) ? 1f : -1f;
-        poseAberta = MontarMaoAberta(b);
-    }
-
-    // ════════════════════════════════════════════════════════════════════════
-    //  Escolha das amostras
-    // ════════════════════════════════════════════════════════════════════════
-
-    // Amostra mais "no meio" das demais (menor soma de distancias): e uma pose
-    // que alguem realmente fez, ao contrario de uma media, que pode misturar
-    // duas maneiras diferentes de fazer a mesma letra
-    static int IndiceMaisCentral(List<Vector3[]> poses)
-    {
-        int melhor = 0;
-        float menor = float.MaxValue;
-        for (int i = 0; i < poses.Count; i++)
-        {
-            float soma = 0f;
-            for (int j = 0; j < poses.Count; j++)
-                if (i != j)
-                    for (int k = 0; k < 21; k++)
-                        soma += (poses[i][k] - poses[j][k]).magnitude;
-            if (soma < menor) { menor = soma; melhor = i; }
-        }
-        return melhor;
-    }
-
-    // Letra parada: devolve a amostra mais central (pontos no formato do banco)
-    public Vector3[] AmostraCentral(List<Vector3[]> amostras)
-    {
-        if (amostras == null || amostras.Count == 0) return null;
-        var corrigidas = new List<Vector3[]>(amostras.Count);
-        foreach (var a in amostras) corrigidas.Add(Corrigir(a));
-        return amostras[IndiceMaisCentral(corrigidas)];
-    }
-
-    // Letra com movimento: devolve a gravacao mais central, comparando as
-    // gravacoes reamostradas no mesmo numero de quadros
-    public List<Vector3[]> GravacaoCentral(List<List<Vector3[]>> gravacoes)
-    {
-        if (gravacoes == null || gravacoes.Count == 0) return null;
-        const int N = 16;
-        var resumos = new List<Vector3[]>(gravacoes.Count);
-        foreach (var g in gravacoes)
-        {
-            // Os N quadros reamostrados viram um vetor so, de 21 x N pontos
-            var r = new Vector3[21 * N];
-            for (int f = 0; f < N; f++)
-            {
-                float pos = (g.Count - 1) * f / (float)(N - 1);
-                int i0 = Mathf.FloorToInt(pos), i1 = Mathf.Min(i0 + 1, g.Count - 1);
-                var a = Corrigir(g[i0]); var b = Corrigir(g[i1]);
-                for (int k = 0; k < 21; k++)
-                    r[f * 21 + k] = Vector3.Lerp(a[k], b[k], pos - i0);
-            }
-            resumos.Add(r);
-        }
-
-        int melhor = 0;
-        float menor = float.MaxValue;
-        for (int i = 0; i < resumos.Count; i++)
-        {
-            float soma = 0f;
-            for (int j = 0; j < resumos.Count; j++)
-                if (i != j)
-                    for (int k = 0; k < resumos[i].Length; k++)
-                        soma += (resumos[i][k] - resumos[j][k]).magnitude;
-            if (soma < menor) { menor = soma; melhor = i; }
-        }
-        return gravacoes[melhor];
-    }
-
     // ════════════════════════════════════════════════════════════════════════
     //  Reproducao
     // ════════════════════════════════════════════════════════════════════════
 
-    // Anima a mao: abre, vai ate a letra, pausa, volta e repete. Com um
-    // quadro so e uma letra parada; com varios, o movimento gravado e
-    // reproduzido a 'quadrosPorSegundo'. Pontos no formato do banco.
-    public void TocarSinal(List<Vector3[]> quadros)
+    // Anima a mao: aberta, vai ate a letra, faz o movimento (se houver), pausa,
+    // volta e repete. Devolve false se a letra nao tiver sinal cadastrado.
+    public bool TocarLetra(string letra)
     {
-        sequencia.Clear();
-        if (quadros != null)
-            foreach (var q in quadros)
-                if (q != null && q.Length >= 21) sequencia.Add(Corrigir(q));
+        sinal = SinaisLibras3D.Obter(letra);
+        if (sinal == null) { tocando = false; return false; }
 
-        if (sequencia.Count == 0) { tocando = false; return; }
+        enqAberto = Enquadrar(new List<PoseDaMao> { SinaisLibras3D.Aberta });
 
-        // Suaviza o tremor da gravacao (media com os vizinhos, peso 1-2-1)
-        if (sequencia.Count > 2)
+        // A camera enquadra o movimento inteiro: a mao anda dentro da imagem
+        var poses = new List<PoseDaMao>();
+        int n = (sinal.movimento != null) ? PONTOS_DO_RASTRO : 1;
+        for (int i = 0; i < n; i++)
         {
-            var original = new List<Vector3[]>(sequencia);
-            for (int f = 1; f < original.Count - 1; f++)
+            var pose = sinal.Pose(i / Mathf.Max(1f, n - 1f));
+            poses.Add(pose);
+            if (sinal.pontoDoRastro > 0)
             {
-                var s = new Vector3[21];
-                for (int k = 0; k < 21; k++)
-                    s[k] = (original[f - 1][k] + 2f * original[f][k] + original[f + 1][k]) * 0.25f;
-                sequencia[f] = s;
+                Montar(pose);
+                caminhoDoRastro[i] = pontosDaPose[sinal.pontoDoRastro];
             }
         }
-
-        enqAberto = CalcularEnquadramento(new List<Vector3[]> { poseAberta });
-        enqLetra  = CalcularEnquadramento(sequencia);
+        enqLetra = Enquadrar(poses);
+        recuoNoCaminho = CalcularRecuo();
 
         tocando = true;
         inicioDoCiclo = Time.unscaledTime;
-        AplicarPose(PoseNoInstante(0f, out pesoDaLetra));
+        MostrarNoInstante(0f);
         PosicionarCamera();
+        return true;
     }
 
-    // Mostra uma pose avulsa (para um futuro modo ao vivo, por exemplo).
+    // Mostra 21 pontos avulsos (para um futuro modo ao vivo, por exemplo).
     // Pontos no formato do banco: os 21 pontos da mao, de preferencia ja
     // relativos ao pulso (se nao estiverem, o pulso e descontado aqui).
     // No celular, converta antes para o formato do banco (quadro 4:3), como
@@ -514,15 +348,32 @@ public class MaoCapsulas3D : MonoBehaviour
         if (pontos == null || pontos.Length < 21) return;
         tocando = false;
         pesoDaLetra = 0f; // enquadramento do tamanho de uma mao aberta
-        AplicarPose(Corrigir(pontos));
+        forcaDoRastro = 0f;
+
+        Vector3[] p = DarForma(Corrigir(pontos));
+        Quaternion giro = GiroDaPalma(p);
+        for (int d = 0; d < 5; d++)
+        {
+            // Sem as juntas, o dorso da ponta e deduzido do eixo de dobra: o
+            // que atravessa a mao nos dedos e, no polegar, um inclinado
+            Vector3 lado = giro * Vector3.right, cima = giro * Vector3.up, frente = giro * Vector3.forward;
+            Vector3 eixo = (p[d * 4 + 4] - p[d * 4 + 3]).normalized;
+            dorsosDaPose[d] = (d == 0)
+                ? 0.8f * (Vector3.Dot(eixo, cima) * lado - Vector3.Dot(eixo, lado) * cima)
+                + 0.6f * (Vector3.Dot(eixo, frente) * lado - Vector3.Dot(eixo, lado) * frente)
+                : Vector3.Dot(eixo, frente) * cima - Vector3.Dot(eixo, cima) * frente;
+            if (dorsosDaPose[d].sqrMagnitude < 1e-6f) dorsosDaPose[d] = -frente;
+            dorsosDaPose[d].Normalize();
+        }
+        EnviarAoShader(p, dorsosDaPose, giro, giro * Vector3.down);
     }
 
-    // Mostra a pose do ciclo de animacao no instante dado (em segundos)
+    // Mostra a letra atual no instante dado do ciclo (em segundos)
     public void MostrarInstante(float segundos)
     {
-        if (sequencia.Count == 0) return;
+        if (sinal == null) return;
         tocando = false;
-        AplicarPose(PoseNoInstante(segundos, out pesoDaLetra));
+        MostrarNoInstante(segundos);
         PosicionarCamera();
     }
 
@@ -530,63 +381,77 @@ public class MaoCapsulas3D : MonoBehaviour
     {
         get
         {
-            float base_ = esperaNaMaoAberta + duracaoAteALetra + duracaoDaVolta;
-            if (sequencia.Count <= 1) return base_ + pausaNaLetra;
-            return base_ + DuracaoDoMovimento + pausaNaLetra * 0.4f;
+            float soma = esperaNaMaoAberta + duracaoAteALetra + duracaoDaVolta;
+            if (sinal == null || sinal.movimento == null) return soma + pausaNaLetra;
+            return soma + pausaAntesDoMovimento + sinal.duracao + pausaDepoisDoMovimento;
         }
     }
 
-    float DuracaoDoMovimento
-    {
-        get { return (sequencia.Count - 1) / Mathf.Max(1f, quadrosPorSegundo); }
-    }
-
-    // Pose do ciclo no instante t. 'peso' diz o quanto a camera deve
-    // enquadrar a letra (1) ou a mao aberta (0).
-    Vector3[] PoseNoInstante(float t, out float peso)
+    void MostrarNoInstante(float t)
     {
         float ciclo = DuracaoDoCiclo;
         if (ciclo > 0f) t = Mathf.Repeat(t, ciclo);
 
-        Vector3[] primeira = sequencia[0];
-        Vector3[] ultima   = sequencia[sequencia.Count - 1];
+        PoseDaMao aberta = SinaisLibras3D.Aberta;
+        quantoDoRastro = 0f;
+        forcaDoRastro  = 0f;
+        pesoDaLetra    = 0f;
 
-        peso = 0f;
-        if (t < esperaNaMaoAberta) return poseAberta;
+        // 1. Mao aberta
+        if (t < esperaNaMaoAberta) { AplicarPose(aberta); return; }
         t -= esperaNaMaoAberta;
 
+        // 2. Vai ate a letra
         if (t < duracaoAteALetra)
         {
-            peso = Suave(t / duracaoAteALetra);
-            return Interpolar(poseAberta, primeira, peso);
+            pesoDaLetra = Suave(t / duracaoAteALetra);
+            AplicarPose(Passar(aberta, sinal.Pose(0f), t / duracaoAteALetra));
+            return;
         }
         t -= duracaoAteALetra;
+        pesoDaLetra = 1f;
 
-        peso = 1f;
-        if (sequencia.Count > 1)
+        // 3. Letra parada, ou o movimento entre duas pausas curtas
+        float m = 0f;
+        if (sinal.movimento == null)
         {
-            float mov = DuracaoDoMovimento;
-            if (t < mov)
-            {
-                float pos = t * quadrosPorSegundo;
-                int i0 = Mathf.Clamp(Mathf.FloorToInt(pos), 0, sequencia.Count - 1);
-                int i1 = Mathf.Min(i0 + 1, sequencia.Count - 1);
-                return Interpolar(sequencia[i0], sequencia[i1], pos - i0);
-            }
-            t -= mov;
-            float pausaCurta = pausaNaLetra * 0.4f;
-            if (t < pausaCurta) return ultima;
-            t -= pausaCurta;
+            if (t < pausaNaLetra) { AplicarPose(sinal.Pose(0f)); return; }
+            t -= pausaNaLetra;
         }
         else
         {
-            if (t < pausaNaLetra) return primeira;
-            t -= pausaNaLetra;
+            float total = pausaAntesDoMovimento + sinal.duracao + pausaDepoisDoMovimento;
+            m = Mathf.Clamp01((t - pausaAntesDoMovimento) / sinal.duracao);
+            quantoDoRastro = m;
+            forcaDoRastro  = (sinal.pontoDoRastro > 0) ? 1f : 0f;
+            if (t < total) { AplicarPose(sinal.Pose(m)); return; }
+            t -= total;
+            m = 1f;
         }
 
-        float volta = Suave(Mathf.Clamp01(t / duracaoDaVolta));
-        peso = 1f - volta;
-        return Interpolar(ultima, poseAberta, volta);
+        // 4. Volta a abrir (o caminho de ida, de tras para a frente)
+        float volta = Mathf.Clamp01(t / duracaoDaVolta);
+        pesoDaLetra    = 1f - Suave(volta);
+        forcaDoRastro *= Mathf.Clamp01(1f - volta * 2.5f);
+        AplicarPose(Passar(aberta, sinal.Pose(m), 1f - volta));
+    }
+
+    // Da mao aberta (0) ate a letra (1). O polegar que fecha por cima dos
+    // dedos espera por eles; o que fica por baixo vai na frente
+    PoseDaMao Passar(PoseDaMao aberta, PoseDaMao letra, float t)
+    {
+        float dedos   = Suave(t / 0.72f);
+        float polegar = Suave((t - 0.40f) / 0.60f);
+        if (sinal.polegarPrimeiro)
+        {
+            dedos   = Suave((t - 0.28f) / 0.72f);
+            polegar = Suave(t / 0.60f);
+        }
+        var pose = PoseDaMao.Interpolar(aberta, letra, dedos, polegar, Suave(t));
+        // Contorna os dedos ja fechados: primeiro sai para a frente da palma
+        if (!sinal.polegarPrimeiro)
+            pose.polegarRaiz.y = Mathf.Min(65f, pose.polegarRaiz.y + 24f * Mathf.Sin(polegar * Mathf.PI));
+        return pose;
     }
 
     static float Suave(float x)
@@ -597,8 +462,7 @@ public class MaoCapsulas3D : MonoBehaviour
 
     void Update()
     {
-        if (tocando && sequencia.Count > 0)
-            AplicarPose(PoseNoInstante(Time.unscaledTime - inicioDoCiclo, out pesoDaLetra));
+        if (tocando && sinal != null) MostrarNoInstante(Time.unscaledTime - inicioDoCiclo);
 
         // Depois de soltar o arraste, a camera volta sozinha ao angulo padrao
         if (!arrastando && Time.unscaledTime - tempoDoUltimoArraste > 2.5f)
@@ -645,7 +509,7 @@ public class MaoCapsulas3D : MonoBehaviour
 
     // Escolhe centro e distancia da camera para que TODAS as poses dadas
     // caibam na imagem: assim a mao nao muda de tamanho durante o movimento
-    Enquadramento CalcularEnquadramento(List<Vector3[]> poses)
+    Enquadramento Enquadrar(List<PoseDaMao> poses)
     {
         Quaternion g = GiroDaCamera(false);
         Vector3 dir = g * Vector3.right, cima = g * Vector3.up, frente = g * Vector3.forward;
@@ -653,9 +517,10 @@ public class MaoCapsulas3D : MonoBehaviour
         float minU = float.MaxValue, maxU = float.MinValue;
         float minV = float.MaxValue, maxV = float.MinValue;
         float minW = float.MaxValue, maxW = float.MinValue;
-        foreach (var bruta in poses)
+        foreach (var pose in poses)
         {
-            var p = DarForma(bruta);
+            Montar(pose);
+            var p = pontosDaPose;
             for (int i = 0; i < 21; i++)
             {
                 float u = Vector3.Dot(p[i], dir), v = Vector3.Dot(p[i], cima);
@@ -671,11 +536,39 @@ public class MaoCapsulas3D : MonoBehaviour
                  + cima   * ((minV + maxV) * 0.5f)
                  + frente * ((minW + maxW) * 0.5f);
 
-        float meiaAbertura = Mathf.Max(maxU - minU, maxV - minV) * 0.5f * 1.06f;
-        e.meiaProfundidade = Mathf.Max(0.5f, (maxW - minW) * 0.5f);
-        e.distancia = meiaAbertura / Mathf.Tan(campoDeVisao * 0.5f * Mathf.Deg2Rad)
-                    + e.meiaProfundidade;
+        e.meiaAbertura = Mathf.Max(maxU - minU, maxV - minV) * 0.5f * 1.06f;
+        e.distancia = e.meiaAbertura / Mathf.Tan(campoDeVisao * 0.5f * Mathf.Deg2Rad)
+                    + Mathf.Max(0.5f, (maxW - minW) * 0.5f);
         return e;
+    }
+
+    // No caminho entre a mao aberta e a letra os dedos podem passar da borda
+    // da imagem (ex.: M, que vira a mao inteira). Mede quanto a camera precisa
+    // recuar para a mao caber em todo o trajeto.
+    float CalcularRecuo()
+    {
+        Quaternion g = GiroDaCamera(false);
+        Vector3 dir = g * Vector3.right, cima = g * Vector3.up;
+        float recuo = 0f;
+        for (int i = 1; i < 12; i++)
+        {
+            float t = i / 12f, k = Suave(t);
+            Montar(Passar(SinaisLibras3D.Aberta, sinal.Pose(0f), t));
+            Vector3 centro = Vector3.Lerp(enqAberto.centro, enqLetra.centro, k);
+            float cabe = Mathf.Lerp(enqAberto.meiaAbertura, enqLetra.meiaAbertura, k);
+            float precisa = 0f;
+            for (int j = 0; j < 21; j++)
+            {
+                Vector3 v = pontosDaPose[j] - centro;
+                float r = RAIO[j] * grossura + 0.04f;
+                precisa = Mathf.Max(precisa, Mathf.Abs(Vector3.Dot(v, dir)) + r,
+                                             Mathf.Abs(Vector3.Dot(v, cima)) + r);
+            }
+            // O recuo segue um arco: zero nas pontas do trajeto e 1 no meio
+            float falta = precisa * 1.04f / cabe - 1f;
+            recuo = Mathf.Max(recuo, falta / (4f * k * (1f - k) + 0.05f));
+        }
+        return Mathf.Clamp(recuo, 0f, 0.6f);
     }
 
     void PosicionarCamera()
@@ -683,7 +576,8 @@ public class MaoCapsulas3D : MonoBehaviour
         if (camera3D == null) return;
         float k = pesoDaLetra;
         Vector3 centro = Vector3.Lerp(enqAberto.centro, enqLetra.centro, k);
-        float distancia = Mathf.Lerp(enqAberto.distancia, enqLetra.distancia, k);
+        float distancia = Mathf.Lerp(enqAberto.distancia, enqLetra.distancia, k)
+                        * (1f + recuoNoCaminho * 4f * k * (1f - k));
 
         camera3D.fieldOfView = campoDeVisao;
         Quaternion g = GiroDaCamera(true);
@@ -708,6 +602,23 @@ public class MaoCapsulas3D : MonoBehaviour
         material.SetColor("_CorManga", corManga);
         material.SetColor("_CorPunho", corPunho);
         material.SetColor("_CorContorno", corContorno);
+        material.SetColor("_CorRastro", corRastro);
+
+        // Rastro: o caminho ja percorrido, em coordenadas da imagem
+        if (forcaDoRastro > 0f)
+        {
+            Vector3 olho = centro - g * Vector3.forward * distancia;
+            Quaternion inverso = Quaternion.Inverse(g);
+            for (int i = 0; i < PONTOS_DO_RASTRO; i++)
+            {
+                float pos = quantoDoRastro * i;
+                int   i0  = Mathf.Min((int)pos, PONTOS_DO_RASTRO - 2);
+                Vector3 v = inverso * (Vector3.Lerp(caminhoDoRastro[i0], caminhoDoRastro[i0 + 1], pos - i0) - olho);
+                rastroNaImagem[i] = new Vector4(v.x / (v.z * meia), v.y / (v.z * meia), 0f, 0f);
+            }
+            material.SetVectorArray("_Rastro", rastroNaImagem);
+        }
+        material.SetFloat("_ForcaRastro", (quantoDoRastro > 0.01f) ? forcaDoRastro : 0f);
     }
 
     Vector4 Ponto(Vector3 posicao, float raio)
@@ -715,15 +626,25 @@ public class MaoCapsulas3D : MonoBehaviour
         return new Vector4(posicao.x, posicao.y, posicao.z, raio * grossura);
     }
 
-    void AplicarPose(Vector3[] corrigida)
+    void Montar(PoseDaMao pose)
     {
-        if (corrigida == null || corrigida.Length < 21) return;
-        Vector3[] p = DarForma(corrigida);
+        // As poses foram montadas com as proporcoes padrao desta mao
+        pose.Montar(pontosDaPose, dorsosDaPose, larguraDaPalma / 1.38f, tamanhoDosDedos / 0.86f);
+    }
 
-        Quaternion giro = GiroDaPalma(p);
-        Vector3 cima   = giro * Vector3.up;
-        Vector3 lado   = giro * Vector3.right;                  // para o indicador
-        Vector3 frente = giro * Vector3.forward * sinalDaPalma; // para fora da palma
+    void AplicarPose(PoseDaMao pose)
+    {
+        Montar(pose);
+        EnviarAoShader(pontosDaPose, dorsosDaPose, pose.Limitar().GiroDaMao,
+                       pose.antebraco * Vector3.down);
+    }
+
+    // p = 21 articulacoes; dorsos = lado da unha em cada dedo; giro =
+    // orientacao da palma; braco = do punho para o cotovelo
+    void EnviarAoShader(Vector3[] p, Vector3[] dorsos, Quaternion giro, Vector3 braco)
+    {
+        Vector3 lado   = giro * Vector3.right;   // para o indicador
+        Vector3 frente = giro * Vector3.forward; // para fora da palma
 
         // Palma: um trecho do pulso ate a base de cada dedo...
         for (int d = 0; d < 4; d++)
@@ -763,18 +684,11 @@ public class MaoCapsulas3D : MonoBehaviour
                                        + dedos[d * 4 + i].w);
             limites[d] = new Vector4(centro.x, centro.y, centro.z, raio + 0.05f);
 
-            // Unha: do lado de fora da ultima falange. Os dedos dobram em
-            // torno do eixo que atravessa a mao; o polegar, em torno de um
-            // eixo que sai da palma, inclinado para os dedos.
+            // Unha: no dorso da ultima falange
             Vector3 eixo = (p[b + 3] - p[b + 2]).normalized;
-            Vector3 dorso = (d == 0)
-                ? 0.8f * (Vector3.Dot(eixo, cima) * lado - Vector3.Dot(eixo, lado) * cima)
-                + 0.6f * (Vector3.Dot(eixo, frente) * lado - Vector3.Dot(eixo, lado) * frente)
-                : Vector3.Dot(eixo, frente) * cima - Vector3.Dot(eixo, cima) * frente;
-            if (dorso.sqrMagnitude < 1e-6f) dorso = -frente;
             float r = RAIO[b + 3];
             unhaPos[d]  = Ponto(p[b + 3] + eixo * (r * grossura * 0.10f), r);
-            unhaCima[d] = dorso.normalized;
+            unhaCima[d] = dorsos[d];
             unhaEixo[d] = eixo;
         }
 
@@ -784,7 +698,9 @@ public class MaoCapsulas3D : MonoBehaviour
         meio /= 21f;
         float maior = 0f;
         for (int i = 0; i < 21; i++) maior = Mathf.Max(maior, (p[i] - meio).magnitude);
-        voltaDaMao = new Vector4(meio.x, meio.y, meio.z, maior + 1.2f);
+        // (com folga para a manga alcancar a borda da imagem)
+        float aberto = Mathf.Lerp(enqAberto.meiaAbertura, enqLetra.meiaAbertura, pesoDaLetra);
+        voltaDaMao = new Vector4(meio.x, meio.y, meio.z, maior + Mathf.Max(6f, aberto * 4.5f));
 
         material.SetVectorArray("_Palma",    trechosDaPalma);
         material.SetVectorArray("_Dedo",     dedos);
@@ -793,7 +709,7 @@ public class MaoCapsulas3D : MonoBehaviour
         material.SetVectorArray("_UnhaCima", unhaCima);
         material.SetVectorArray("_UnhaEixo", unhaEixo);
         material.SetVector("_Pulso", Ponto(p[0], RAIO[0]));
-        material.SetVector("_Braco", -cima);
+        material.SetVector("_Braco", braco);
         material.SetVector("_Volta", voltaDaMao);
     }
 }

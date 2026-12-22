@@ -8,14 +8,14 @@ using System.Collections.Generic;
 //
 // Mostra uma letra por vez com uma mao 3D reproduzindo o sinal
 // (MaoCapsulas3D). A mao comeca aberta e se fecha ate a letra; nas letras
-// com movimento (H, J, K, W, X, Z e C-cedilha) o movimento gravado e
-// reproduzido em seguida. Tudo em laco, para o usuario ver o gesto completo.
+// com movimento (H, J, K, W, X, Z e C-cedilha) ela faz o movimento em
+// seguida. Tudo em laco, para o usuario ver o gesto completo.
 // Arrastar sobre a mao gira a camera; ao soltar, ela volta ao angulo padrao.
 //
-// A mao e montada a partir dos 21 pontos do banco de sinais do jogo
-// (MeuAlfabeto.asset), os mesmos que o reconhecedor usa como padrao.
+// A forma e o movimento de cada letra estao em SinaisLibras3D. O banco de
+// sinais gravados (MeuAlfabeto.asset) continua sendo a base da pratica.
 //
-// Com 'usarMao3D' desligado, ou numa letra sem amostras gravadas, a tela
+// Com 'usarMao3D' desligado, ou se o aparelho nao desenhar a mao, a tela
 // volta ao desenho de referencia (Resources/SinaisLibras) e, na falta dele,
 // a silhueta 2D desenhada a partir dos pontos.
 //
@@ -336,9 +336,9 @@ public class ModoEstudo : MonoBehaviour
             // Em pe: tudo empilhado, com espaco entre os blocos
             rtTitulo.anchoredPosition    = new Vector2(0, -128);
             UIFabrica.Ancorar(letraGrande, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-            rtLetra.anchoredPosition     = new Vector2(0, -140);
+            rtLetra.anchoredPosition     = new Vector2(0, -205);
             UIFabrica.Ancorar(subtitulo, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f));
-            rtSubtitulo.anchoredPosition = new Vector2(0, -365);
+            rtSubtitulo.anchoredPosition = new Vector2(0, -430);
             rtArea.anchoredPosition      = new Vector2(0, -40);
             rtArea.sizeDelta             = new Vector2(600, 600);
             UIFabrica.Ancorar(textoPratica, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f));
@@ -446,7 +446,7 @@ public class ModoEstudo : MonoBehaviour
         if (feita == letra)
         {
             if (tempoSinalCerto <= 0f) tempoSinalCerto = Time.unscaledTime;
-            textoPratica.text  = "quase la...";
+            textoPratica.text  = "Quase lá...";
             textoPratica.color = new Color(1f, 1f, 1f, 0.9f);
 
             if (Time.unscaledTime - tempoSinalCerto >= 0.35f)
@@ -527,7 +527,7 @@ public class ModoEstudo : MonoBehaviour
 
         // A mao 3D vem primeiro; sem ela, a imagem de referencia tem
         // prioridade sobre a silhueta 2D
-        usandoMao3D = usarMao3D && temSinal && MostrarMao3D(letra, banco);
+        usandoMao3D = usarMao3D && MostrarMao3D(letra);
         bool temFoto = !usandoMao3D && CarregarFoto(letra);
         if (usandoMao3D) fotoDoSinal.gameObject.SetActive(false);
         usandoSilhueta2D = temSinal && !temFoto && !usandoMao3D;
@@ -542,11 +542,11 @@ public class ModoEstudo : MonoBehaviour
         creditoDaFonte.gameObject.SetActive(temFoto);
 
         MostrarMao(usandoSilhueta2D);
-        aviso.gameObject.SetActive(!temSinal && !temFoto);
+        aviso.gameObject.SetActive(!temSinal && !temFoto && !usandoMao3D);
         // A pratica depende das amostras gravadas, nao da imagem
         textoPratica.gameObject.SetActive(temSinal);
 
-        if (!temSinal && !temFoto)
+        if (!temSinal && !temFoto && !usandoMao3D)
         {
             subtitulo.text = "";
             aviso.text = "Sinal ainda não cadastrado.\n\n" +
@@ -570,32 +570,11 @@ public class ModoEstudo : MonoBehaviour
         foreach (var parte in partes) parte.raiz.gameObject.SetActive(visivel);
     }
 
-    // Mostra a letra com a mao 3D. Letra parada: a amostra mais central do
-    // banco. Letra com movimento: a gravacao mais central. Devolve false se a
-    // letra nao tiver amostras (a tela entao usa a imagem de referencia).
-    bool MostrarMao3D(string letra, AlfabetoData banco)
+    // Mostra a letra com a mao 3D. Devolve false se o aparelho nao conseguir
+    // desenha-la (a tela entao usa a imagem de referencia).
+    bool MostrarMao3D(string letra)
     {
-        if (banco == null || !MaoCapsulas3D.Disponivel) return false;
-
-        var gravacoes = new List<List<Vector3[]>>();
-        if (banco.sinaisDinamicos != null)
-            foreach (var sinal in banco.sinaisDinamicos)
-            {
-                if (sinal.nome != letra || sinal.quadros == null || sinal.quadros.Count < 2) continue;
-                var g = new List<Vector3[]>(sinal.quadros.Count);
-                foreach (var q in sinal.quadros)
-                    if (q.pontos != null && q.pontos.Length >= 21) g.Add(q.pontos);
-                if (g.Count >= 2) gravacoes.Add(g);
-            }
-
-        var amostras = new List<Vector3[]>();
-        if (gravacoes.Count == 0 && banco.letrasGravadas != null)
-            foreach (var padrao in banco.letrasGravadas)
-                if (padrao.nome == letra && padrao.pontosNormalizados != null &&
-                    padrao.pontosNormalizados.Length >= 21)
-                    amostras.Add(padrao.pontosNormalizados);
-
-        if (gravacoes.Count == 0 && amostras.Count == 0) return false;
+        if (!MaoCapsulas3D.Disponivel) return false;
 
         if (mao3D == null)
         {
@@ -603,14 +582,11 @@ public class ModoEstudo : MonoBehaviour
                 Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.6f),
                 384, Application.isMobilePlatform ? 512 : 1024);
             mao3D = MaoCapsulas3D.Criar(lado);
-            mao3D.CalibrarComBanco(banco);
             imagemMao3D.texture = mao3D.Textura;
         }
 
         mao3D.Exibir(true);
-        mao3D.TocarSinal(gravacoes.Count > 0
-            ? mao3D.GravacaoCentral(gravacoes)
-            : new List<Vector3[]> { mao3D.AmostraCentral(amostras) });
+        if (!mao3D.TocarLetra(letra)) return false;
 
         imagemMao3D.gameObject.SetActive(true);
         // O brilho de acerto fica atras da mao; o aviso, na frente

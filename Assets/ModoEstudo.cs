@@ -554,7 +554,11 @@ public class ModoEstudo : MonoBehaviour
             return;
         }
 
-        subtitulo.text = letraAtualDinamica ? "sinal com movimento" : "sinal parado";
+        // A mao 3D pode mostrar movimento numa letra que o reconhecedor trata
+        // como parada (o Y)
+        var sinal3D = usandoMao3D ? SinaisLibras3D.Obter(letra) : null;
+        bool comMovimento = (sinal3D != null) ? sinal3D.movimento != null : letraAtualDinamica;
+        subtitulo.text = comMovimento ? "sinal com movimento" : "sinal parado";
         textoPratica.text  = "Faça o sinal para praticar";
         textoPratica.color = new Color(1f, 1f, 1f, 0.6f);
 

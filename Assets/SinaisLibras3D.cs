@@ -11,9 +11,11 @@ using System.Collections.Generic;
 //
 // Eixos das poses: -X e o lado do corpo de quem sinaliza (e do polegar, com a
 // palma de frente), +Y e para cima, -Z e para quem olha. Na tela, a
-// MaoCapsulas3D poe o -X a DIREITA: e a mao direita de uma pessoa de frente,
-// como nos cartazes do alfabeto manual. Por isso o J e o Z, desenhados do ponto
-// de vista de quem sinaliza, aparecem ao contrario para quem olha.
+// MaoCapsulas3D poe o -X a DIREITA.
+//
+// A orientacao segue o cartaz do alfabeto manual do Toda Materia: mao direita,
+// vista de frente na maioria das letras. C, C-cedilha, D, F, O, P, T, X e Z sao
+// vistas por quem faz o sinal, como cada um ve a propria mao.
 public static class SinaisLibras3D
 {
     public class Sinal
@@ -55,21 +57,24 @@ public static class SinaisLibras3D
         // Dedos encolhidos em garra, com o polegar dobrado por baixo das pontas
         { "E", Forma(D(14, 84, 56, 0), D(14, 84, 56, 0), D(14, 84, 56, 0), D(14, 82, 54, 0),
                       P(21, 43, -104, 51, 53)) },
-        // Indicador dobrado para a frente com o polegar do lado de FORA dele
-        { "F", Forma(D(52, 72, 34, -2), D(4, 4, 2, 3), D(2, 4, 2, -4), D(2, 4, 2, -10),
-                      P(21, 25, -80, 2, 8)) },
+        // Indicador esticado para a frente com o polegar do lado de FORA dele
+        { "F", Forma(D(86, 8, 5, 0), D(4, 4, 2, 1), D(-6, 5, 3, -5), D(-13, 6, 3, -10),
+                      P(31, 13, -86, 10, 19)) },
         // Como o F, mas com o polegar por TRAS do indicador
-        { "T", Forma(D(58, 60, 30, 3), D(4, 4, 2, 0), D(2, 4, 2, -5), D(2, 4, 2, -10),
-                      P(-15, 34, -90, 6, -15)) },
+        { "T", Forma(D(86, 8, 5, 3), D(4, 4, 2, 1), D(-6, 5, 3, -5), D(-13, 6, 3, -10),
+                      P(1, 32, -115, 36, -13)) },
         // Indicador reto e polegar em pe, encostado nele
         { "G", Forma(D(0, 3, 2, 2), D(84, 102, 62, 0), D(84, 102, 62, 0), D(82, 100, 60, 0),
                       P(28, 13, -105, 19, 10)) },
         // A mao do G virada para baixo
         { "Q", Forma(D(36, 5, 3, 0), D(84, 102, 62, 0), D(84, 102, 62, 0), D(82, 100, 60, 0),
                       P(23, 22, -115, 18, 0)) },
-        // Indicador reto, medio para a frente e polegar entre os dois (tambem K)
+        // Indicador reto, medio para a frente e polegar entre os dois
         { "H", Forma(D(0, 3, 2, 9), D(34, 6, 4, -14), D(84, 102, 62, 0), D(82, 100, 60, 0),
                       P(18, 26, -115, 32, 3)) },
+        // Indicador e medio em V, com o polegar entre os dois
+        { "K", Forma(D(0, 3, 2, 13), D(14, 5, 3, -15), D(84, 102, 62, 0), D(82, 100, 60, 0),
+                      P(18, 26, -115, 34, 6)) },
         // A mao do H com o medio mais aberto
         { "P", Forma(D(0, 3, 2, 6), D(50, 6, 4, -4), D(84, 102, 62, 0), D(82, 100, 60, 0),
                       P(24, 27, -105, 31, 15)) },
@@ -170,7 +175,10 @@ public static class SinaisLibras3D
     static readonly Vector3 BRACO     = new Vector3(-0.16f, 0.98f, -0.08f);
     static readonly Vector3 DE_FRENTE = new Vector3(-0.22f, -0.10f, -0.97f);
     static readonly Vector3 MEIO_LADO = new Vector3(-0.55f, -0.10f, -0.83f);
-    static readonly Vector3 DE_LADO   = new Vector3(-0.90f, -0.08f, -0.42f);
+    // A palma para a esquerda da tela: quem olha ve o lado do polegar
+    static readonly Vector3 DE_LADO   = new Vector3( 0.97f, -0.08f, -0.18f);
+    static readonly Vector3 CIMA_DE_LADO  = new Vector3(0.05f, 0.99f, -0.10f);
+    static readonly Vector3 BRACO_DE_LADO = new Vector3(0.20f, 0.97f, -0.12f);
 
     public static readonly PoseDaMao Aberta = Mao("ABERTA", CIMA, DE_FRENTE, BRACO);
 
@@ -189,18 +197,18 @@ public static class SinaisLibras3D
         var t = new Dictionary<string, Sinal>();
 
         // De frente para quem olha
-        foreach (var l in new[] { "A", "B", "E", "F", "G", "I", "L", "S", "Y" })
+        foreach (var l in new[] { "A", "B", "E", "F", "G", "I", "L", "S" })
             t[l] = Parada(l, CIMA, DE_FRENTE, BRACO);
         // Um pouco de lado, para mostrar o que os dedos fazem entre si
-        foreach (var l in new[] { "T", "U", "V" })
+        foreach (var l in new[] { "U", "V" })
             t[l] = Parada(l, CIMA, MEIO_LADO, BRACO);
         // R: de frente, para os dedos cruzarem para o lado do minimo. De lado
         // eles pareciam tombar para o polegar, como numa mao invertida
         t["R"] = Parada("R", V(0.06f, 0.99f, -0.10f), DE_FRENTE, BRACO);
-        // De lado: de frente nao se ve a curva da mao
-        foreach (var l in new[] { "C", "D" })
-            t[l] = Parada(l, CIMA, DE_LADO, BRACO);
-        t["O"] = Parada("O", CIMA, V(-0.78f, -0.08f, -0.62f), BRACO);
+        // De lado: de frente nao se ve a curva da mao nem o que o indicador e o
+        // polegar fazem entre si
+        foreach (var l in new[] { "C", "D", "F", "O", "T" })
+            t[l] = Parada(l, CIMA_DE_LADO, DE_LADO, BRACO_DE_LADO);
 
         // Dedos para baixo: o antebraco vem de tras, o punho dobra e os dedos
         // caem a partir da base. Assim o punho nao precisa ir ao limite
@@ -208,8 +216,8 @@ public static class SinaisLibras3D
         t["N"] = Parada("N", V(-0.22f, -0.10f, -0.97f), V(0.00f, -0.99f, 0.10f), V(-0.64f, 0.34f, -0.69f));
         t["Q"] = Parada("Q", V(-0.14f, -0.45f, -0.88f), V(0.12f, -0.87f, 0.48f), V(-0.62f, 0.26f, -0.74f));
 
-        // P: a mao do K deitada, apontando para o lado
-        t["P"] = Parada("P", V(-0.80f, 0.22f, -0.56f), V(-0.48f, -0.72f, -0.50f), V(-0.74f, 0.62f, -0.26f));
+        // P: a mao do H deitada, com a palma para baixo, apontando para a esquerda
+        t["P"] = Parada("P", V(0.94f, 0.26f, -0.22f), V(0.18f, -0.90f, -0.40f), V(0.97f, 0.05f, -0.22f));
 
         // Letras em que o polegar fica por baixo dos dedos
         foreach (var l in new[] { "B", "E", "T", "M", "O" }) t[l].polegarPrimeiro = true;
@@ -221,6 +229,7 @@ public static class SinaisLibras3D
         t["Ç"] = new Sinal { movimento = MoverCedilha, duracao = 1.3f };
         t["J"] = new Sinal { movimento = MoverJ, duracao = 1.7f, pontoDoRastro = 20 };
         t["Z"] = new Sinal { movimento = MoverZ, duracao = 2.0f, pontoDoRastro = 8 };
+        t["Y"] = new Sinal { movimento = MoverY, duracao = 1.0f };
         return t;
     }
 
@@ -240,16 +249,16 @@ public static class SinaisLibras3D
         return Mao("H", V(-0.03f, 1f, -0.05f), palma, V(-0.10f, 1f, -0.06f));
     }
 
-    // K: a mesma mao do H; o punho levanta a mao
+    // K: de frente, a mao inteira sobe
     static PoseDaMao MoverK(float m)
     {
-        var baixo = Mao("H", V(-0.52f, 0.52f, -0.68f), V(-0.84f, -0.32f, 0.42f), V(-0.20f, 0.93f, -0.30f));
-        var alto  = Mao("H", V(-0.04f, 1.00f, -0.06f), V(-0.98f, 0.00f, 0.14f), V(-0.12f, 0.99f, -0.06f));
-        baixo.lugar = V(0f, -0.55f, 0f);
+        var baixo = Mao("K", V(-0.04f, 0.93f, -0.36f), V(-0.22f, -0.36f, -0.91f), V(-0.10f, 0.98f, -0.15f));
+        var alto  = Mao("K", V(-0.04f, 1.00f, -0.06f), V(-0.22f, -0.06f, -0.97f), V(-0.12f, 0.99f, -0.06f));
+        baixo.lugar = V(0f, -0.85f, 0f);
         return PoseDaMao.Interpolar(baixo, alto, Suave(m));
     }
 
-    // W: o mesmo levantar do K
+    // W: o punho levanta a mao
     static PoseDaMao MoverW(float m)
     {
         var baixo = Mao("W", V(-0.16f, 0.62f, -0.77f), V(-0.20f, -0.78f, -0.59f), V(-0.14f, 0.97f, -0.18f));
@@ -262,7 +271,7 @@ public static class SinaisLibras3D
     // para o lado do corpo
     static PoseDaMao MoverX(float m)
     {
-        var p = Mao("X", V(0.94f, 0.10f, -0.30f), V(0.10f, -0.55f, -0.83f), V(0.92f, 0.30f, -0.22f));
+        var p = Mao("X", V(0.95f, 0.20f, -0.24f), V(0.15f, -0.80f, -0.58f), V(0.97f, 0.08f, -0.22f));
         float s = Suave(m);
         p.indicador.y = Mathf.Lerp(58f, 88f, s);
         p.indicador.z = Mathf.Lerp(32f, 48f, s);
@@ -275,7 +284,7 @@ public static class SinaisLibras3D
     {
         float onda  = Mathf.Sin(m * 3f * 2f * Mathf.PI);
         float forca = Mathf.Sin(Mathf.Clamp01(m * 1.02f) * Mathf.PI);
-        var p = Mao("C", CIMA, DE_LADO, BRACO);
+        var p = Mao("C", CIMA_DE_LADO, DE_LADO, BRACO_DE_LADO);
         p.punho.x += 9f * onda * forca;
         p.punho.y += 7f * onda * forca;
         p.lugar = V(0f, -0.22f * Suave(m) + 0.05f * onda * forca, 0f);
@@ -285,7 +294,7 @@ public static class SinaisLibras3D
     // J: o minimo desenha a letra no ar enquanto o antebraco gira
     static PoseDaMao MoverJ(float m)
     {
-        var a = Mao("I", V(-0.05f, 0.97f, -0.22f), V(-0.25f, -0.15f, -0.95f), V(-0.12f, 0.98f, -0.12f));
+        var a = Mao("I", V(0.22f, 0.95f, -0.22f), V(-0.20f, -0.15f, -0.96f), V(0.14f, 0.98f, -0.14f));
         var b = Mao("I", V(-0.35f, 0.50f, -0.80f), V(-0.72f, -0.68f, -0.10f), V(-0.20f, 0.90f, -0.38f));
         var c = Mao("I", V(-0.45f, 0.88f, -0.10f), V(-0.30f, -0.05f,  0.95f), V(-0.22f, 0.97f, -0.08f));
         float s = Mathf.Lerp(m, Suave(m), 0.6f);
@@ -305,15 +314,27 @@ public static class SinaisLibras3D
         return LevarPonta(p, 20, ponta);
     }
 
-    // Z: o indicador desenha a letra no ar
+    // Y: a mao comeca tombada para o lado do minimo e sobe em arco
+    static PoseDaMao MoverY(float m)
+    {
+        var baixo = Mao("Y", V( 0.66f, 0.74f, -0.12f), V(-0.10f, -0.08f, -0.99f), V( 0.22f, 0.97f, -0.10f));
+        var alto  = Mao("Y", V(-0.06f, 0.99f, -0.12f), DE_FRENTE, BRACO);
+        float s = Suave(m);
+        var p = PoseDaMao.Interpolar(baixo, alto, s);
+        p.lugar = V(0.55f * (1f - s), -0.75f * (1f - Mathf.Sin(s * Mathf.PI * 0.5f)), 0f);
+        return p;
+    }
+
+    // Z: o indicador desenha a letra no ar. A mao aparece de costas, do ponto de
+    // vista de quem escreve, e o Z sai legivel
     static PoseDaMao MoverZ(float m)
     {
-        var p = Mao("Z", V(-0.10f, 0.93f, -0.35f), V(-0.22f, -0.35f, -0.91f), V(-0.14f, 0.97f, -0.20f));
+        var p = Mao("Z", V(0.10f, 0.93f, 0.35f), V(0.22f, -0.35f, 0.91f), V(0.14f, 0.97f, 0.20f));
         const float L = 0.72f, H = 0.62f;
-        Vector3 ponta;
-        if      (m < 0.30f) ponta = Vector3.Lerp(V(-L,  H, 0f), V( L,  H, 0f), Suave(m / 0.30f));
-        else if (m < 0.70f) ponta = Vector3.Lerp(V( L,  H, 0f), V(-L, -H, 0f), Suave((m - 0.30f) / 0.40f));
-        else                ponta = Vector3.Lerp(V(-L, -H, 0f), V( L, -H, 0f), Suave((m - 0.70f) / 0.30f));
+        Vector3 ponta; // +X fica a esquerda da tela
+        if      (m < 0.30f) ponta = Vector3.Lerp(V( L,  H, 0f), V(-L,  H, 0f), Suave(m / 0.30f));
+        else if (m < 0.70f) ponta = Vector3.Lerp(V(-L,  H, 0f), V( L, -H, 0f), Suave((m - 0.30f) / 0.40f));
+        else                ponta = Vector3.Lerp(V( L, -H, 0f), V(-L, -H, 0f), Suave((m - 0.70f) / 0.30f));
 
         // O antebraco acompanha: inclina para o lado do traco
         p.antebraco = Quaternion.AngleAxis(-ponta.x * 14f, Vector3.forward) * p.antebraco;

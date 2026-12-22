@@ -9,9 +9,9 @@ using System.Collections.Generic;
 // e o movimento. Referencias consultadas: videos do dicionario do INES e do
 // professor do Sing Libras, e os desenhos em Resources/SinaisLibras.
 //
-// Eixos das poses: -X e o lado do corpo de quem sinaliza (e do polegar, com a
-// palma de frente), +Y e para cima, -Z e para quem olha. Na tela, a
-// MaoCapsulas3D poe o -X a DIREITA: e a mao direita de uma pessoa de frente.
+// Todas as letras sao a MAO DIREITA de quem joga, como ela aparece para ele
+// diante da camera: levantando a mao direita, a tela acompanha.
+// -X e o lado do corpo (e do polegar), +Y e para cima, -Z e para quem olha.
 public static class SinaisLibras3D
 {
     public class Sinal
@@ -87,7 +87,7 @@ public static class SinaisLibras3D
         { "O", Forma(D(42, 56, 36, 0), D(45, 56, 34, 0), D(34, 62, 40, 0), D(22, 66, 44, 2),
                       P(1, 48, -90, 6, 3)) },
         // Indicador e medio cruzados
-        { "R", Forma(D(18, 4, 3, -18), D(-12, 24, 12, 14), D(84, 102, 62, 0), D(82, 100, 60, 0),
+        { "R", Forma(D(14, 8, 5, -21), D(-12, 26, 14, 6), D(84, 102, 62, 0), D(82, 100, 60, 0),
                       P(-8, 54, -115, 28, 18)) },
         // Punho fechado com o polegar na frente dos dedos
         { "S", Forma(D(82, 100, 60, 0), D(84, 102, 62, 0), D(84, 102, 62, 0), D(82, 100, 60, 0),
@@ -190,8 +190,11 @@ public static class SinaisLibras3D
         foreach (var l in new[] { "A", "B", "E", "F", "G", "I", "L", "S", "Y" })
             t[l] = Parada(l, CIMA, DE_FRENTE, BRACO);
         // Um pouco de lado, para mostrar o que os dedos fazem entre si
-        foreach (var l in new[] { "T", "R", "U", "V" })
+        foreach (var l in new[] { "T", "U", "V" })
             t[l] = Parada(l, CIMA, MEIO_LADO, BRACO);
+        // R: de frente, para os dedos cruzarem para o lado do minimo. De lado
+        // eles pareciam tombar para o polegar, como numa mao invertida
+        t["R"] = Parada("R", V(0.06f, 0.99f, -0.10f), DE_FRENTE, BRACO);
         // De lado: de frente nao se ve a curva da mao
         foreach (var l in new[] { "C", "D" })
             t[l] = Parada(l, CIMA, DE_LADO, BRACO);
@@ -214,9 +217,7 @@ public static class SinaisLibras3D
         t["W"] = new Sinal { movimento = MoverW, duracao = 0.8f };
         t["X"] = new Sinal { movimento = MoverX, duracao = 1.0f };
         t["Ç"] = new Sinal { movimento = MoverCedilha, duracao = 1.3f };
-        // O J nao deixa rastro: visto de frente, o gancho vai para a direita e o
-        // traco pareceria a letra ao contrario
-        t["J"] = new Sinal { movimento = MoverJ, duracao = 1.7f };
+        t["J"] = new Sinal { movimento = MoverJ, duracao = 1.7f, pontoDoRastro = 20 };
         t["Z"] = new Sinal { movimento = MoverZ, duracao = 2.0f, pontoDoRastro = 8 };
         return t;
     }
@@ -305,8 +306,7 @@ public static class SinaisLibras3D
     static PoseDaMao MoverZ(float m)
     {
         var p = Mao("Z", V(-0.10f, 0.93f, -0.35f), V(-0.22f, -0.35f, -0.91f), V(-0.14f, 0.97f, -0.20f));
-        // L negativo: o traco comeca a esquerda da tela, e o Z sai legivel
-        const float L = -0.72f, H = 0.62f;
+        const float L = 0.72f, H = 0.62f;
         Vector3 ponta;
         if      (m < 0.30f) ponta = Vector3.Lerp(V(-L,  H, 0f), V( L,  H, 0f), Suave(m / 0.30f));
         else if (m < 0.70f) ponta = Vector3.Lerp(V( L,  H, 0f), V(-L, -H, 0f), Suave((m - 0.30f) / 0.40f));

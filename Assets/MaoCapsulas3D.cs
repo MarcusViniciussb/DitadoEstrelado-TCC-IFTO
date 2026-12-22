@@ -10,8 +10,8 @@ using System.Collections.Generic;
 // onde uma mao dobra. As poses e os movimentos de cada letra ficam em
 // SinaisLibras3D.
 //
-// A mao aparece SEM espelho: e a mao direita de uma pessoa de frente para quem
-// olha, como nos desenhos de Resources/SinaisLibras.
+// A mao acompanha a mao direita de quem joga: levantando a mao direita diante
+// da tela, o polegar fica do mesmo lado (a esquerda) nas duas.
 //
 // Ela fica longe do cenario, numa camada propria, e uma camera so dela
 // desenha numa RenderTexture (Textura), exibida pela interface.
@@ -26,8 +26,8 @@ public class MaoCapsulas3D : MonoBehaviour
     public float escalaHorizontal = 4f / 3f;
     [Tooltip("A profundidade do MediaPipe vem achatada. 2,6 foi o valor que deixou o comprimento dos ossos mais constante entre as amostras do banco")]
     public float escalaProfundidade = 2.6f;
-    [Tooltip("Desligado: a mao direita de uma pessoa de frente, como nos desenhos. Ligado: como num espelho")]
-    public bool espelhar = false;
+    [Tooltip("Mostra a mao como o usuario se ve na tela do jogo (imagem espelhada)")]
+    public bool espelhar = true;
 
     [Header("Formato da mao")]
     [Tooltip("Grossura dos dedos e da palma")]
@@ -62,7 +62,7 @@ public class MaoCapsulas3D : MonoBehaviour
     public Color corManga    = new Color(0.20f, 0.45f, 0.92f, 1f);
     public Color corPunho    = new Color(0.96f, 0.97f, 1.00f, 1f);
     public Color corContorno = new Color(0.36f, 0.17f, 0.13f, 1f);
-    [Tooltip("Traco que a ponta do dedo deixa no Z, letra desenhada no ar")]
+    [Tooltip("Traco que a ponta do dedo deixa no J e no Z, letras desenhadas no ar")]
     public Color corRastro   = new Color(1.00f, 0.85f, 0.25f, 1f);
 
     public RenderTexture Textura { get; private set; }
@@ -242,10 +242,11 @@ public class MaoCapsulas3D : MonoBehaviour
     {
         var p = new Vector3[21];
         Vector3 pulso = pontos[0];
+        float sx = espelhar ? -escalaHorizontal : escalaHorizontal;
         for (int i = 0; i < 21; i++)
         {
             Vector3 r = pontos[i] - pulso;
-            p[i] = new Vector3(-r.x * escalaHorizontal, r.y, r.z * escalaProfundidade);
+            p[i] = new Vector3(r.x * sx, r.y, r.z * escalaProfundidade);
         }
         float tamanho = p[9].magnitude;
         if (tamanho < 0.0001f) tamanho = 1f;
@@ -485,7 +486,7 @@ public class MaoCapsulas3D : MonoBehaviour
 
     public void Arrastar(Vector2 deltaEmPixels)
     {
-        giroExtraH += deltaEmPixels.x * 0.35f * LadoDaImagem;
+        giroExtraH += deltaEmPixels.x * 0.35f;
         giroExtraV  = Mathf.Clamp(giroExtraV - deltaEmPixels.y * 0.35f, -70f, 70f);
         tempoDoUltimoArraste = Time.unscaledTime;
     }
@@ -499,11 +500,6 @@ public class MaoCapsulas3D : MonoBehaviour
     // ════════════════════════════════════════════════════════════════════════
     //  Montagem da pose na cena
     // ════════════════════════════════════════════════════════════════════════
-
-    // As poses sao descritas com o polegar em -X (ver SinaisLibras3D). Sem
-    // espelho, a imagem inverte a horizontal e o polegar da mao de frente vai
-    // para a direita, como numa mao direita de verdade.
-    float LadoDaImagem { get { return espelhar ? 1f : -1f; } }
 
     Quaternion GiroDaCamera(bool comArraste)
     {
@@ -595,7 +591,7 @@ public class MaoCapsulas3D : MonoBehaviour
         painel.localScale = new Vector3(meia * 2f, meia * 2f, 1f);
 
         material.SetVector("_Olho",  centro - g * Vector3.forward * distancia);
-        material.SetVector("_EixoX", g * Vector3.right * (meia * LadoDaImagem));
+        material.SetVector("_EixoX", g * Vector3.right * meia);
         material.SetVector("_EixoY", g * Vector3.up * meia);
         material.SetVector("_EixoZ", g * Vector3.forward);
         material.SetFloat("_Pixel",  2f * meia / Textura.width);
@@ -619,7 +615,7 @@ public class MaoCapsulas3D : MonoBehaviour
                 float pos = quantoDoRastro * i;
                 int   i0  = Mathf.Min((int)pos, PONTOS_DO_RASTRO - 2);
                 Vector3 v = inverso * (Vector3.Lerp(caminhoDoRastro[i0], caminhoDoRastro[i0 + 1], pos - i0) - olho);
-                rastroNaImagem[i] = new Vector4(LadoDaImagem * v.x / (v.z * meia), v.y / (v.z * meia), 0f, 0f);
+                rastroNaImagem[i] = new Vector4(v.x / (v.z * meia), v.y / (v.z * meia), 0f, 0f);
             }
             material.SetVectorArray("_Rastro", rastroNaImagem);
         }

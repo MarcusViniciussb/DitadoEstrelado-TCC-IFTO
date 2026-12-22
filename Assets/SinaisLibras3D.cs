@@ -9,9 +9,11 @@ using System.Collections.Generic;
 // e o movimento. Referencias consultadas: videos do dicionario do INES e do
 // professor do Sing Libras, e os desenhos em Resources/SinaisLibras.
 //
-// Todas as letras sao a MAO DIREITA de quem joga, como ela aparece para ele
-// diante da camera: levantando a mao direita, a tela acompanha.
-// -X e o lado do corpo (e do polegar), +Y e para cima, -Z e para quem olha.
+// Eixos das poses: -X e o lado do corpo de quem sinaliza (e do polegar, com a
+// palma de frente), +Y e para cima, -Z e para quem olha. Na tela, a
+// MaoCapsulas3D poe o -X a DIREITA: e a mao direita de uma pessoa de frente,
+// como nos cartazes do alfabeto manual. Por isso o J e o Z, desenhados do ponto
+// de vista de quem sinaliza, aparecem ao contrario para quem olha.
 public static class SinaisLibras3D
 {
     public class Sinal
@@ -256,14 +258,15 @@ public static class SinaisLibras3D
         return PoseDaMao.Interpolar(baixo, alto, Suave(m));
     }
 
-    // X: o gancho e puxado para tras
+    // X: a mao aponta para fora, com o indicador por cima, e o gancho e puxado
+    // para o lado do corpo
     static PoseDaMao MoverX(float m)
     {
-        var p = Mao("X", V(-0.94f, 0.12f, -0.30f), V(-0.15f, -0.74f, -0.66f), V(-0.88f, 0.42f, -0.20f));
+        var p = Mao("X", V(0.94f, 0.10f, -0.30f), V(0.10f, -0.55f, -0.83f), V(0.92f, 0.30f, -0.22f));
         float s = Suave(m);
         p.indicador.y = Mathf.Lerp(58f, 88f, s);
         p.indicador.z = Mathf.Lerp(32f, 48f, s);
-        p.lugar = V(0.85f, -0.05f, 0.25f) * s;
+        p.lugar = V(-0.85f, -0.05f, 0.10f) * s;
         return p;
     }
 

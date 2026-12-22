@@ -779,10 +779,10 @@ public class ModoEstudo : MonoBehaviour
             Mathf.Atan2(direcao.y, direcao.x) * Mathf.Rad2Deg);
     }
 
-    // Espelha o X para a mao aparecer como o usuario ve a propria mao na tela
+    // A mao aparece como a de uma pessoa de frente, igual a mao 3D
     Vector2 ParaTela(Vector3 ponto)
     {
-        return new Vector2(-(ponto.x - centroDoDesenho.x),
-                            (ponto.y - centroDoDesenho.y)) * escalaDoDesenho;
+        return new Vector2((ponto.x - centroDoDesenho.x),
+                           (ponto.y - centroDoDesenho.y)) * escalaDoDesenho;
     }
 }

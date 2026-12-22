@@ -36,16 +36,14 @@ public class ReconhecedorLibras : MonoBehaviour
     [Range(0f, 3f)] public float pesoDosAngulos  = 0.25f; // importância dos ângulos vs posições
     [Range(0f, 3f)] public float pesoDosContatos = 0.5f;  // importância do que encosta em quê
 
-    // ── Compatibilidade do celular (nao afeta o computador) ─────────────────
+    // ── Formato dos pontos ──────────────────────────────────────────────────
     //
-    // O banco de sinais foi gravado no computador, com o rastreador completo:
-    // quadro 4:3 e com profundidade. No celular o quadro fica em pe e o
-    // rastreador nao fornece profundidade, entao os pontos precisam ser
-    // levados ao mesmo formato do banco antes de comparar.
+    // Os pontos chegam de 0 a 1 em cada eixo, entao a proporcao da mao depende
+    // do formato do quadro. O banco de sinais foi gravado em quadro 4:3. A
+    // camera do computador trabalha em 16:9 e a do celular fica em pe, por isso
+    // os pontos sao levados ao formato do banco antes de comparar ou gravar.
     //
-    // Em qualquer plataforma que nao seja o celular, os metodos abaixo
-    // devolvem o ponto sem tocar em nada: o computador roda exatamente o
-    // mesmo caminho de antes desta compatibilizacao existir.
+    // Com uma camera 4:3 o fator e 1 e nada muda.
     const float ASPECTO_DO_BANCO = 4f / 3f;
 
     [HideInInspector] public float aspectoDaCamera = ASPECTO_DO_BANCO;
@@ -53,15 +51,11 @@ public class ReconhecedorLibras : MonoBehaviour
 
     Vector3 DaCamera(Vector3 p)
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
         // A profundidade tem as mesmas unidades do eixo X, entao recebe o
         // mesmo fator. Sem isso ela ficaria com peso exagerado e passaria a
         // atrapalhar a comparacao em vez de ajudar.
         float fator = aspectoDaCamera / ASPECTO_DO_BANCO;
         return new Vector3(p.x * fator, p.y, temProfundidade ? p.z * fator : 0f);
-#else
-        return p;
-#endif
     }
 
     Vector3 DoBanco(Vector3 p)
@@ -285,10 +279,10 @@ public class ReconhecedorLibras : MonoBehaviour
         novaLetra.nome = nomeDaLetra;
         novaLetra.pontosNormalizados = new Vector3[21];
 
-        // Normaliza pela posição do pulso (ponto 0)
-        Vector3 pulso = pontosAtuais[0];
+        // Normaliza pela posição do pulso (ponto 0), no formato do banco
+        Vector3 pulso = DaCamera(pontosAtuais[0]);
         for (int i = 0; i < 21; i++)
-            novaLetra.pontosNormalizados[i] = pontosAtuais[i] - pulso;
+            novaLetra.pontosNormalizados[i] = DaCamera(pontosAtuais[i]) - pulso;
 
         bancoDeDados.letrasGravadas.Add(novaLetra);
 
@@ -335,8 +329,8 @@ public class ReconhecedorLibras : MonoBehaviour
         {
             // Cada quadro fica relativo ao pulso (igual às letras estáticas)
             var relativo = new Vector3[21];
-            Vector3 pulso = absoluto[0];
-            for (int i = 0; i < 21; i++) relativo[i] = absoluto[i] - pulso;
+            Vector3 pulso = DaCamera(absoluto[0]);
+            for (int i = 0; i < 21; i++) relativo[i] = DaCamera(absoluto[i]) - pulso;
             sinal.quadros.Add(new AlfabetoData.QuadroDeMao { pontos = relativo });
         }
         bancoDeDados.sinaisDinamicos.Add(sinal);

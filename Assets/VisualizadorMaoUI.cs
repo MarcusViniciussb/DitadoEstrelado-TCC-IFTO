@@ -47,6 +47,7 @@ public class VisualizadorMaoUI : MonoBehaviour
     private List<RectTransform> pontos = new List<RectTransform>();
 
     private Vector2[] suavizados = new Vector2[21];
+    private Vector2[] alvos      = new Vector2[21];
     private bool temPosicaoAnterior = false;
 
     void Awake()
@@ -125,21 +126,27 @@ public class VisualizadorMaoUI : MonoBehaviour
 
         Vector3[] pts = controlador.PontosDaMaoAtuais;
 
-        // Suavização exponencial: cada ponto desliza em direção à posição nova.
-        // Independente do FPS graças ao Time.deltaTime.
-        float fator = 1f - Mathf.Exp(-suavizacao * Time.deltaTime);
-
+        float distancia = 0f;
         for (int i = 0; i < 21; i++)
         {
             Vector2 posTela = controlador.PontoParaTela(pts[i]);
-            Vector2 posLocal;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                meuRect, posTela, cameraUI, out posLocal);
-
-            suavizados[i] = temPosicaoAnterior
-                          ? Vector2.Lerp(suavizados[i], posLocal, fator)
-                          : posLocal;
+                meuRect, posTela, cameraUI, out alvos[i]);
+            distancia += Vector2.Distance(alvos[i], suavizados[i]) / 21f;
         }
+
+        // Suavização exponencial, independente do FPS. Com a mão parada ela é
+        // forte e tira o tremor; quanto mais longe o desenho fica da mão, mais
+        // rápido ele a alcança, para não ficar para trás no movimento.
+        float palma = Mathf.Max(1f, Vector2.Distance(alvos[0], alvos[9]));
+        float pressa = Mathf.Clamp01((distancia / palma - 0.03f) / 0.15f);
+        float taxa   = suavizacao * Mathf.Lerp(1f, 6f, pressa);
+        float fator  = 1f - Mathf.Exp(-taxa * Time.deltaTime);
+
+        for (int i = 0; i < 21; i++)
+            suavizados[i] = temPosicaoAnterior
+                          ? Vector2.Lerp(suavizados[i], alvos[i], fator)
+                          : alvos[i];
         temPosicaoAnterior = true;
 
         for (int i = 0; i < 21 && i < pontos.Count; i++)

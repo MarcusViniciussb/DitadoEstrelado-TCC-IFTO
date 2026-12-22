@@ -16,13 +16,34 @@ diante da câmera. O sistema lê a mão, classifica a letra e preenche a lacuna.
 
 | Plataforma | Motor | Versão |
 |---|---|---|
-| Computador | MediaPipe (Python), processo externo, comunicação por UDP local | 0.10.35 |
+| Computador | MediaPipe (Python), processo externo; pontos por UDP e vídeo por TCP, ambos locais | 0.10.35 |
 | Android | MediaPipe Tasks Vision (biblioteca nativa do Google) | 0.10.35 |
 
 As duas plataformas usam **a mesma versão do MediaPipe e o mesmo modelo**
 (`hand_landmarker`), o que mantém o comportamento equivalente. No Android a
 biblioteca roda em modo `LIVE_STREAM`: o envio do quadro não bloqueia o jogo e
 o resultado é buscado quando fica pronto.
+
+### Captura e janela de detecção no computador
+
+A webcam é lida em 1280x720 e a imagem chega ao jogo sem compressão. O quadro
+inteiro, porém, não é entregue ao MediaPipe: o detector de palma encolhe a
+imagem para uma entrada pequena, e num quadro 16:9 a mão fica minúscula. O
+rastreador entrega uma janela recortada, mantém a janela onde encontrou a mão e
+a desliza junto com o movimento.
+
+Comparação com a captura anterior (640x480), em 99 fotos de nove letras da base
+pública de Passos et al. coladas num quadro 720p, após cinco quadros:
+
+| Tamanho da mão no quadro 720p | Letra certa antes | Letra certa agora |
+|---|---|---|
+| cerca de 225 px (perto) | 85% | 87% |
+| cerca de 150 px | 70% | 85% |
+| cerca de 105 px (longe) | 29% | 86% |
+
+É uma simulação com fotos, não uma medição com jogadores. A taxa de quadros
+depende da luz: com pouca luz a webcam testada cai de 30 para 15 quadros por
+segundo, porque a exposição automática alonga cada quadro.
 
 ### Distribuição
 
@@ -43,7 +64,8 @@ componente de profundidade relativa.
 
 ### Normalização das coordenadas
 
-As duas câmeras têm proporções diferentes (4:3 no computador, 9:16 no celular).
+As câmeras têm proporções diferentes do banco, gravado em 4:3 (16:9 no
+computador, 9:16 no celular).
 Como as coordenadas são normalizadas por largura e altura separadamente, a mesma
 mão produz números diferentes em cada plataforma. A conversão multiplica os
 eixos horizontal e de profundidade pela razão entre a proporção da câmera e a

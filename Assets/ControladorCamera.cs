@@ -80,6 +80,11 @@ public class ControladorCamera : MonoBehaviour
     [Range(1f, 1.5f)] public float zoomDaTela = 1.2f;
     private float zoomAnterior = 0f;
 
+    // Um quadro borrado no meio de um movimento nao quer dizer que a mao saiu.
+    // Por este tempo o jogo segura a ultima leitura em vez de recomecar o sinal.
+    [Range(0f, 0.5f)] public float toleranciaDePerda = 0.25f;
+    private float tempoMaoVista = -99f;
+
     [Header("Zoom inteligente (2 estagios, como o MediaPipe original)")]
     // Em vez de mandar o frame INTEIRO espremido para a IA, recorta um quadrado
     // ao redor da última posição da mão - a mão chega grande e nítida ao modelo.
@@ -149,6 +154,7 @@ public class ControladorCamera : MonoBehaviour
     private Rect uvRecorte = new Rect(0, 0, 1, 1);
     private int larguraTelaAnterior = 0;
     private int alturaTelaAnterior = 0;
+    private float aspectoDaFonte = 0f;   // largura / altura do quadro da câmera
 
     // Pontos da mão atuais - lidos pelo VisualizadorMaoUI para desenhar o esqueleto
     public Vector3[] PontosDaMaoAtuais { get; private set; }
@@ -756,10 +762,16 @@ public class ControladorCamera : MonoBehaviour
         }
         // Mais tolerancia para MANTER a mao ja encontrada: sinais de punho
         // fechado abaixam a confianca e o rastreio se perdia neles
-        MaoDetectada = MaoDetectada ? (confianca >= 0.4f) : (confianca >= 0.6f);
+        bool maoVista = MaoDetectada ? (confianca >= 0.4f) : (confianca >= 0.6f);
 #else
-        MaoDetectada = MaoDetectada ? (confianca >= 0.45f) : (confianca >= 0.6f);
+        bool maoVista = MaoDetectada ? (confianca >= 0.45f) : (confianca >= 0.6f);
 #endif
+        if (maoVista)
+            tempoMaoVista = Time.time;
+        else if (MaoDetectada && (usandoExterno || MediaPipeAtivo) &&
+                 Time.time - tempoMaoVista < toleranciaDePerda)
+            return; // falha passageira: mantem esqueleto, movimento e progresso
+        MaoDetectada = maoVista;
 
         if (!MaoDetectada)
         {
@@ -806,6 +818,10 @@ public class ControladorCamera : MonoBehaviour
                 : (float)minhaCamera.width / minhaCamera.height;
             reconhecedor.temProfundidade = true;  // a profundidade agora e lida do modelo
         }
+#else
+        // O banco foi gravado em 4:3 e a camera agora trabalha em 16:9
+        if (reconhecedor != null && aspectoDaFonte > 0f)
+            reconhecedor.aspectoDaCamera = aspectoDaFonte;
 #endif
 
         // Alimenta a memória de movimento (~15 quadros por segundo)
@@ -940,14 +956,15 @@ public class ControladorCamera : MonoBehaviour
 #endif
         }
 
+        float aspectoCamera = larguraFonte / alturaFonte;
         if (Screen.width == larguraTelaAnterior && Screen.height == alturaTelaAnterior &&
-            zoomDaTela == zoomAnterior) return;
+            zoomDaTela == zoomAnterior && aspectoCamera == aspectoDaFonte) return;
+        aspectoDaFonte      = aspectoCamera;
         larguraTelaAnterior = Screen.width;
         alturaTelaAnterior  = Screen.height;
         zoomAnterior        = zoomDaTela;
 
         float aspectoTela   = (float)Screen.width / Screen.height;
-        float aspectoCamera = larguraFonte / alturaFonte;
 
         // Fração do quadro visível em cada eixo (recorte "cover", sem esticar)
         float w, h;

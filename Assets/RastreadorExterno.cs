@@ -4,9 +4,13 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading;
 
-// RastreadorExterno: recebe os pontos da mão e o vídeo enviados pelo script
-// Python (RastreadorPython/rastreador_maos.py) por UDP em 127.0.0.1.
+// RastreadorExterno: recebe os pontos da mão (UDP) e o vídeo (TCP) enviados
+// pelo script Python (RastreadorPython/rastreador_maos.py) em 127.0.0.1.
 // É comunicação interna do próprio PC - funciona 100% offline.
+//
+// O vídeo vai por TCP porque um quadro em alta definição não cabe num pacote
+// UDP. Ele chega sem compressão: a imagem não perde nitidez e o jogo não gasta
+// tempo descomprimindo JPEG.
 //
 // O ControladorCamera consulta este componente: se o Python estiver rodando,
 // usa ele (MediaPipe completo); senão, usa o rastreador interno antigo.
@@ -27,14 +31,22 @@ public class RastreadorExterno : MonoBehaviour
 
     // ── Recepção em segundo plano ────────────────────────────────────────────
     private UdpClient udpLandmarks;
-    private UdpClient udpVideo;
+    private TcpListener escutaVideo;
+    private TcpClient   conexaoVideo;
     private Thread    threadLandmarks;
     private Thread    threadVideo;
     private readonly object trava = new object();
     private byte[] pacoteLandmarks;
-    private byte[] pacoteVideo;
     private bool   novoLandmarks;
+
+    // Três quadros se revezam: um sendo recebido, o mais novo já completo e um
+    // em uso pela textura. Assim ninguém espera por ninguém.
+    private class Quadro { public int largura, altura; public byte[] pixels; }
+    private Quadro quadroPronto = new Quadro();
+    private Quadro quadroEmUso  = new Quadro();
     private bool   novoVideo;
+    const int LADO_MAXIMO = 4096; // cabeçalho com mais que isto está corrompido
+
     private volatile bool rodando;
     private float tempoUltimoPacote = -999f;
 
@@ -44,48 +56,115 @@ public class RastreadorExterno : MonoBehaviour
         try
         {
             udpLandmarks = new UdpClient(portaLandmarks);
-            udpVideo     = new UdpClient(portaVideo);
+            escutaVideo  = new TcpListener(IPAddress.Loopback, portaVideo);
+            escutaVideo.Start();
         }
         catch (Exception e)
         {
-            Debug.LogWarning("RastreadorExterno: nao consegui abrir as portas UDP (" + e.Message + ")");
+            Debug.LogWarning("RastreadorExterno: nao consegui abrir as portas (" + e.Message + ")");
             enabled = false;
             return;
         }
 
         // Threads de fundo: ficam bloqueadas esperando pacotes, sem travar o jogo
-        threadLandmarks = new Thread(() => LacoDeRecepcao(udpLandmarks, true))  { IsBackground = true };
-        threadVideo     = new Thread(() => LacoDeRecepcao(udpVideo,     false)) { IsBackground = true };
+        threadLandmarks = new Thread(LacoDosPontos) { IsBackground = true };
+        threadVideo     = new Thread(LacoDoVideo)   { IsBackground = true };
         threadLandmarks.Start();
         threadVideo.Start();
     }
 
-    void LacoDeRecepcao(UdpClient udp, bool ehLandmarks)
+    void LacoDosPontos()
     {
         IPEndPoint origem = new IPEndPoint(IPAddress.Any, 0);
         while (rodando)
         {
             try
             {
-                byte[] dados = udp.Receive(ref origem);
-                lock (trava)
-                {
-                    if (ehLandmarks) { pacoteLandmarks = dados; novoLandmarks = true; }
-                    else             { pacoteVideo     = dados; novoVideo     = true; }
-                }
+                byte[] dados = udpLandmarks.Receive(ref origem);
+                lock (trava) { pacoteLandmarks = dados; novoLandmarks = true; }
             }
             catch { /* socket fechado ao sair - normal */ }
         }
     }
 
+    // Quadro: "DEV1" + largura + altura (int32) + pixels RGB de baixo para cima
+    void LacoDoVideo()
+    {
+        var cabecalho  = new byte[12];
+        var recebendo  = new Quadro();
+        while (rodando)
+        {
+            try
+            {
+                using (var conexao = escutaVideo.AcceptTcpClient())
+                {
+                    conexaoVideo = conexao;
+                    conexao.ReceiveBufferSize = 4 * 1024 * 1024;
+                    var fluxo = conexao.GetStream();
+                    while (rodando && LerTudo(fluxo, cabecalho, cabecalho.Length))
+                    {
+                        int largura = BitConverter.ToInt32(cabecalho, 4);
+                        int altura  = BitConverter.ToInt32(cabecalho, 8);
+                        if (cabecalho[0] != 'D' || cabecalho[1] != 'E' ||
+                            cabecalho[2] != 'V' || cabecalho[3] != '1' ||
+                            largura < 16 || largura > LADO_MAXIMO ||
+                            altura  < 16 || altura  > LADO_MAXIMO)
+                            break; // não é o nosso rastreador: derruba a conexão
+
+                        int bytes = largura * altura * 3;
+                        if (recebendo.pixels == null || recebendo.pixels.Length != bytes)
+                            recebendo.pixels = new byte[bytes];
+                        recebendo.largura = largura;
+                        recebendo.altura  = altura;
+                        if (!LerTudo(fluxo, recebendo.pixels, bytes)) break;
+
+                        lock (trava)
+                        {
+                            var anterior = quadroPronto;
+                            quadroPronto = recebendo;
+                            recebendo    = anterior;
+                            novoVideo    = true;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                // Rastreador fechou ou o jogo esta saindo. A pausa evita girar
+                // em falso caso a escuta tenha sido encerrada.
+                if (rodando) Thread.Sleep(100);
+            }
+        }
+    }
+
+    static bool LerTudo(NetworkStream fluxo, byte[] destino, int quantos)
+    {
+        int lidos = 0;
+        while (lidos < quantos)
+        {
+            int n = fluxo.Read(destino, lidos, quantos - lidos);
+            if (n <= 0) return false; // conexão encerrada
+            lidos += n;
+        }
+        return true;
+    }
+
     void Update()
     {
         // Copia os pacotes mais recentes (com trava, pois vêm de outra thread)
-        byte[] lm = null, vid = null;
+        byte[] lm = null;
+        bool chegouVideo;
         lock (trava)
         {
-            if (novoLandmarks) { lm  = pacoteLandmarks; novoLandmarks = false; }
-            if (novoVideo)     { vid = pacoteVideo;     novoVideo     = false; }
+            if (novoLandmarks) { lm = pacoteLandmarks; novoLandmarks = false; }
+            chegouVideo = novoVideo;
+            if (novoVideo)
+            {
+                var anterior = quadroEmUso;
+                quadroEmUso  = quadroPronto;
+                quadroPronto = anterior;
+                novoVideo    = false;
+            }
         }
 
         // Pacote de pontos: byte 'M' (0x4D) + confiança + 21 × (x,y,z) float32
@@ -103,12 +182,21 @@ public class RastreadorExterno : MonoBehaviour
             tempoUltimoPacote = Time.realtimeSinceStartup;
         }
 
-        // Pacote de vídeo: bytes de um JPEG
-        if (vid != null)
+        if (chegouVideo)
         {
-            if (Video == null)
-                Video = new Texture2D(2, 2, TextureFormat.RGB24, false);
-            Video.LoadImage(vid); // decodifica o JPEG e atualiza a textura
+            if (Video == null || Video.width != quadroEmUso.largura ||
+                                 Video.height != quadroEmUso.altura)
+            {
+                if (Video != null) Destroy(Video);
+                Video = new Texture2D(quadroEmUso.largura, quadroEmUso.altura,
+                                      TextureFormat.RGB24, false)
+                {
+                    wrapMode   = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear
+                };
+            }
+            Video.LoadRawTextureData(quadroEmUso.pixels);
+            Video.Apply(false);
         }
     }
 
@@ -116,6 +204,8 @@ public class RastreadorExterno : MonoBehaviour
     {
         rodando = false;
         udpLandmarks?.Close();
-        udpVideo?.Close();
+        escutaVideo?.Stop();
+        conexaoVideo?.Close();
+        if (Video != null) Destroy(Video);
     }
 }

@@ -56,7 +56,8 @@ ou PC/tablet), tempo e vidas ligados ou desligados, e espelhamento da camera.
 ## Reconhecimento
 
 O rastreamento usa o MediaPipe (Google) rodando localmente, sem internet.
-Os 21 pontos da mao sao enviados ao Unity por UDP em 127.0.0.1.
+A webcam e lida em 1280x720. Os 21 pontos da mao vao para o Unity por UDP
+e a imagem, sem compressao, por TCP, ambos em 127.0.0.1.
 
 A classificacao das letras estaticas usa kNN (k=3) sobre os pontos
 normalizados por tamanho da mao mais os angulos das articulacoes. As

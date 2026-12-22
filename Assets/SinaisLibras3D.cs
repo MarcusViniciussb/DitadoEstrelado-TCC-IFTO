@@ -86,7 +86,7 @@ public static class SinaisLibras3D
         { "O", Forma(D(42, 56, 36, 0), D(45, 56, 34, 0), D(34, 62, 40, 0), D(22, 66, 44, 2),
                       P(1, 48, -90, 6, 3)) },
         // Indicador e medio cruzados
-        { "R", Forma(D(17, 6, 3, -17), D(0, 3, 2, 18), D(84, 102, 62, 0), D(82, 100, 60, 0),
+        { "R", Forma(D(18, 4, 3, -18), D(-12, 24, 12, 14), D(84, 102, 62, 0), D(82, 100, 60, 0),
                       P(-8, 54, -115, 28, 18)) },
         // Punho fechado com o polegar na frente dos dedos
         { "S", Forma(D(82, 100, 60, 0), D(84, 102, 62, 0), D(84, 102, 62, 0), D(82, 100, 60, 0),

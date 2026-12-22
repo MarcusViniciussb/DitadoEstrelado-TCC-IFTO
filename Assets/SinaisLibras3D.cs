@@ -14,7 +14,7 @@ using System.Collections.Generic;
 // MaoCapsulas3D poe o -X a DIREITA.
 //
 // A orientacao segue o cartaz do alfabeto manual do Toda Materia: mao direita,
-// vista de frente na maioria das letras. C, C-cedilha, D, F, O, P, T, X e Z sao
+// vista de frente na maioria das letras. C, C-cedilha, D, F, J, O, P, T, X e Z sao
 // vistas por quem faz o sinal, como cada um ve a propria mao.
 public static class SinaisLibras3D
 {
@@ -291,7 +291,8 @@ public static class SinaisLibras3D
         return p;
     }
 
-    // J: o minimo desenha a letra no ar enquanto o antebraco gira
+    // J: o minimo desenha a letra no ar enquanto o antebraco gira. Como no Z, a
+    // mao e vista por quem escreve, e o J sai legivel
     static PoseDaMao MoverJ(float m)
     {
         var a = Mao("I", V(0.22f, 0.95f, -0.22f), V(-0.20f, -0.15f, -0.96f), V(0.14f, 0.98f, -0.14f));
@@ -301,15 +302,19 @@ public static class SinaisLibras3D
         var p = (s < 0.55f) ? PoseDaMao.Interpolar(a, b, Suave(s / 0.55f))
                             : PoseDaMao.Interpolar(b, c, Suave((s - 0.55f) / 0.45f));
 
-        // Haste de cima para baixo e o gancho para o lado do corpo
+        // As poses acima estao de frente: meia volta para ver de costas
+        p.antebraco = Quaternion.AngleAxis(180f, Vector3.up) * p.antebraco;
+
+        // Haste de cima para baixo e o gancho para o lado do corpo, que nesta
+        // vista fica a esquerda da tela (+X)
         const float RAIO = 0.46f, HASTE = 1.05f;
         float curva = Mathf.PI * RAIO, total = HASTE + curva, d = s * total;
         Vector3 ponta;
-        if (d < HASTE) ponta = V(RAIO, HASTE - d, 0f);
+        if (d < HASTE) ponta = V(-RAIO, HASTE - d, 0f);
         else
         {
             float ang = (d - HASTE) / RAIO;
-            ponta = V(RAIO * Mathf.Cos(ang), -RAIO * Mathf.Sin(ang), 0f);
+            ponta = V(-RAIO * Mathf.Cos(ang), -RAIO * Mathf.Sin(ang), 0f);
         }
         return LevarPonta(p, 20, ponta);
     }

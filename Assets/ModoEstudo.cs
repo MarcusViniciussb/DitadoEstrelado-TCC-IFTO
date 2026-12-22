@@ -575,7 +575,7 @@ public class ModoEstudo : MonoBehaviour
     // letra nao tiver amostras (a tela entao usa a imagem de referencia).
     bool MostrarMao3D(string letra, AlfabetoData banco)
     {
-        if (banco == null) return false;
+        if (banco == null || !MaoCapsulas3D.Disponivel) return false;
 
         var gravacoes = new List<List<Vector3[]>>();
         if (banco.sinaisDinamicos != null)
@@ -600,7 +600,8 @@ public class ModoEstudo : MonoBehaviour
         if (mao3D == null)
         {
             int lado = Mathf.Clamp(
-                Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.6f), 384, 1024);
+                Mathf.RoundToInt(Mathf.Min(Screen.width, Screen.height) * 0.6f),
+                384, Application.isMobilePlatform ? 512 : 1024);
             mao3D = MaoCapsulas3D.Criar(lado);
             mao3D.CalibrarComBanco(banco);
             imagemMao3D.texture = mao3D.Textura;

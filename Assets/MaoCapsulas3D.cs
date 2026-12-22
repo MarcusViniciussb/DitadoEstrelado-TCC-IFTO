@@ -1,16 +1,16 @@
 using UnityEngine;
 using System.Collections.Generic;
 
-// MaoCapsulas3D: mao 3D montada com esferas e troncos de cone, usada no modo
-// "Aprenda os sinais" no lugar do desenho de referencia.
+// MaoCapsulas3D: mao 3D usada no modo "Aprenda os sinais" no lugar do desenho
+// de referencia.
 //
-// Nao ha modelo de terceiros nem esqueleto animado: cada uma das 21
-// articulacoes do MediaPipe vira uma esfera, cada ligacao do esqueleto da mao
-// vira um tronco de cone entre duas esferas, e a palma e uma placa fechada
-// sobre os pontos da base dos dedos. Tudo e posicionado diretamente pelos
-// pontos do banco (MeuAlfabeto.asset), os mesmos que o reconhecedor usa como
-// padrao de cada letra. Assim o que o aluno estuda e exatamente o que o jogo
-// espera dele.
+// Nao ha modelo de terceiros nem esqueleto animado. A mao e uma superficie
+// unica e lisa, calculada no shader MaoCapsula a partir das 21 articulacoes
+// do MediaPipe: este script converte os pontos do banco (MeuAlfabeto.asset)
+// em pose, da a ela proporcoes de mao cheinha (palma larga, dedos grossos e
+// um pouco mais curtos) e envia as articulacoes ao shader. Sao os mesmos
+// pontos que o reconhecedor usa como padrao de cada letra. Assim o que o
+// aluno estuda e o que o jogo espera dele.
 //
 // A mao fica longe do cenario, numa camada propria, e uma camera so dela
 // desenha numa RenderTexture (Textura), exibida pela interface.
@@ -30,7 +30,14 @@ public class MaoCapsulas3D : MonoBehaviour
     public bool espelhar = true;
     [Tooltip("Reconstroi cada dedo com o tamanho medio dos ossos no banco, usando so a DIRECAO de cada osso gravado. Tira o efeito do ruido de profundidade")]
     public bool comprimentosFixos = true;
-    public bool mostrarAntebraco = true;
+
+    [Header("Formato da mao")]
+    [Tooltip("Grossura dos dedos e da palma")]
+    [Range(0.6f, 1.4f)] public float grossura = 1.18f;
+    [Tooltip("Afasta os dedos na palma para caberem mais grossos (1 = como no banco)")]
+    [Range(1f, 1.6f)] public float larguraDaPalma = 1.38f;
+    [Tooltip("Tamanho dos dedos (1 = como no banco)")]
+    [Range(0.7f, 1.1f)] public float tamanhoDosDedos = 0.86f;
 
     [Header("Animacao (segundos)")]
     public float esperaNaMaoAberta = 0.4f;
@@ -47,11 +54,13 @@ public class MaoCapsulas3D : MonoBehaviour
     public float campoDeVisao   = 22f;
 
     [Header("Cores")]
-    public Color corPele     = new Color(0.99f, 0.82f, 0.66f, 1f);
-    public Color corSombra   = new Color(0.82f, 0.56f, 0.43f, 1f);
-    public Color corContorno = new Color(0.24f, 0.13f, 0.09f, 1f);
-    public Color corUnha     = new Color(1.00f, 0.90f, 0.86f, 1f);
-    public Color corManga    = new Color(0.20f, 0.38f, 0.80f, 1f);
+    public Color corPele     = new Color(1.00f, 0.80f, 0.64f, 1f);
+    public Color corSombra   = new Color(0.86f, 0.50f, 0.38f, 1f);
+    public Color corRubor    = new Color(1.00f, 0.56f, 0.48f, 1f);
+    public Color corUnha     = new Color(1.00f, 0.88f, 0.84f, 1f);
+    public Color corManga    = new Color(0.20f, 0.45f, 0.92f, 1f);
+    public Color corPunho    = new Color(0.96f, 0.97f, 1.00f, 1f);
+    public Color corContorno = new Color(0.36f, 0.17f, 0.13f, 1f);
 
     public RenderTexture Textura { get; private set; }
 
@@ -60,34 +69,16 @@ public class MaoCapsulas3D : MonoBehaviour
     // Longe do cenario do jogo, para nenhuma outra camera enxergar a mao
     static readonly Vector3 POSICAO_DO_ESTUDIO = new Vector3(0f, -1000f, 0f);
 
-    // Ligacoes do esqueleto da mao no MediaPipe (HAND_CONNECTIONS)
-    static readonly int[,] OSSOS =
-    {
-        {0,1},{1,2},{2,3},{3,4},
-        {0,5},{5,6},{6,7},{7,8},
-        {5,9},{9,10},{10,11},{11,12},
-        {9,13},{13,14},{14,15},{15,16},
-        {13,17},{17,18},{18,19},{19,20},
-        {0,17}
-    };
-
-    // Raio de cada articulacao, na unidade "pulso ate a base do dedo medio = 1"
+    // Raio em cada articulacao, na unidade "pulso ate a base do dedo medio = 1"
     static readonly float[] RAIO =
     {
-        0.170f,                              // 0 pulso
-        0.140f, 0.118f, 0.104f, 0.090f,      // polegar
-        0.100f, 0.092f, 0.084f, 0.076f,      // indicador
-        0.102f, 0.094f, 0.086f, 0.077f,      // medio
-        0.096f, 0.088f, 0.080f, 0.072f,      // anelar
-        0.086f, 0.078f, 0.071f, 0.065f       // minimo
+        0.185f,                              // 0 pulso
+        0.170f, 0.150f, 0.132f, 0.112f,      // polegar
+        0.128f, 0.122f, 0.114f, 0.102f,      // indicador
+        0.130f, 0.124f, 0.116f, 0.103f,      // medio
+        0.126f, 0.119f, 0.111f, 0.099f,      // anelar
+        0.116f, 0.107f, 0.099f, 0.089f       // minimo
     };
-
-    // Contorno da palma, na ordem em volta da mao
-    static readonly int[] ANEL_DA_PALMA = { 0, 1, 5, 9, 13, 17 };
-    // Ponta e articulacao anterior de cada dedo que recebe unha
-    static readonly int[,] UNHAS = { {7,8}, {11,12}, {15,16}, {19,20} };
-
-    const float MEIA_ESPESSURA_PALMA = 0.085f;
 
     // Tamanho medio de cada osso dos dedos (indice = articulacao da ponta do
     // osso; o osso liga i-1 a i). Valores medidos no banco do projeto, usados
@@ -118,16 +109,18 @@ public class MaoCapsulas3D : MonoBehaviour
         new Vector3(-0.066f, 1.478f, -0.680f)
     };
 
-    // ── Pecas da cena ───────────────────────────────────────────────────────
+    // ── Desenho ─────────────────────────────────────────────────────────────
     Transform raizDaMao;
+    Transform painel;          // retangulo que cobre a imagem da camera
     Camera    camera3D;
-    readonly Transform[] juntas = new Transform[21];
-    readonly Transform[] ossos  = new Transform[OSSOS.GetLength(0)];
-    readonly Transform[] unhas  = new Transform[UNHAS.GetLength(0)];
-    Transform antebraco;
-    Mesh      malhaDaPalma;
-    readonly List<Material> materiais = new List<Material>();
-    readonly List<Mesh>     malhasCriadas = new List<Mesh>();
+    Material  material;
+    Vector4   voltaDaMao;      // esfera que envolve a mao (centro e raio)
+    readonly Vector4[] trechosDaPalma = new Vector4[12];
+    readonly Vector4[] dedos     = new Vector4[20];
+    readonly Vector4[] limites   = new Vector4[5];
+    readonly Vector4[] unhaPos   = new Vector4[5];
+    readonly Vector4[] unhaCima  = new Vector4[5];
+    readonly Vector4[] unhaEixo  = new Vector4[5];
 
     // ── Estado da animacao ──────────────────────────────────────────────────
     Vector3[] poseAberta;                                  // ja corrigida
@@ -155,6 +148,16 @@ public class MaoCapsulas3D : MonoBehaviour
     //  Criacao
     // ════════════════════════════════════════════════════════════════════════
 
+    // O aparelho consegue desenhar a mao? Se nao, a tela usa o desenho 2D
+    public static bool Disponivel
+    {
+        get
+        {
+            var shader = Shader.Find("DitadoEstrelado/MaoCapsula");
+            return shader != null && shader.isSupported;
+        }
+    }
+
     public static MaoCapsulas3D Criar(int tamanhoDaTextura)
     {
         var go = new GameObject("MaoCapsulas3D");
@@ -168,51 +171,17 @@ public class MaoCapsulas3D : MonoBehaviour
     {
         DefinirMaoAberta(B_RESERVA);
 
-        // Malhas basicas: a esfera vem de uma primitiva do proprio Unity
-        var temporaria = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Mesh esfera = temporaria.GetComponent<MeshFilter>().sharedMesh;
-        Material reserva = temporaria.GetComponent<MeshRenderer>().sharedMaterial;
-        DestroyImmediate(temporaria);
-
-        Material pele  = CriarMaterial(reserva, corPele, corSombra, 0.020f);
-        Material unha  = CriarMaterial(reserva, corUnha,
-                                       Color.Lerp(corUnha, corSombra, 0.55f), 0.010f);
-        Material manga = CriarMaterial(reserva, corManga,
-                                       corManga * 0.62f, 0.020f);
-
         var go = new GameObject("Mao");
         go.layer = CAMADA;
         raizDaMao = go.transform;
         raizDaMao.SetParent(transform, false);
 
-        for (int i = 0; i < 21; i++)
-        {
-            juntas[i] = CriarPeca("Junta" + i, esfera, pele);
-            juntas[i].localScale = Vector3.one * (RAIO[i] * 2f);
-        }
-
-        for (int i = 0; i < ossos.Length; i++)
-        {
-            int a = OSSOS[i, 0], b = OSSOS[i, 1];
-            ossos[i] = CriarPeca("Osso" + a + "_" + b,
-                                 Tronco(RAIO[a] * 0.9f, RAIO[b] * 0.9f, false), pele);
-        }
-
-        for (int i = 0; i < unhas.Length; i++)
-            unhas[i] = CriarPeca("Unha" + i, esfera, unha);
-
-        malhaDaPalma = new Mesh { name = "Palma" };
-        malhaDaPalma.MarkDynamic();
-        malhasCriadas.Add(malhaDaPalma);
-        CriarPeca("Palma", malhaDaPalma, pele);
-
-        antebraco = CriarPeca("Antebraco", Tronco(0.20f, 0.23f, true), manga);
+        material = new Material(Shader.Find("DitadoEstrelado/MaoCapsula"));
 
         // Camera exclusiva, com fundo transparente
-        Textura = new RenderTexture(tamanhoDaTextura, tamanhoDaTextura, 24,
+        Textura = new RenderTexture(tamanhoDaTextura, tamanhoDaTextura, 0,
                                     RenderTextureFormat.ARGB32);
         Textura.name = "MaoCapsulas3D";
-        Textura.antiAliasing = 4;
         Textura.Create();
 
         var cgo = new GameObject("CameraDaMao");
@@ -228,6 +197,19 @@ public class MaoCapsulas3D : MonoBehaviour
         camera3D.allowHDR        = false;
         camera3D.targetTexture   = Textura;
 
+        // Retangulo preso a camera, onde o shader desenha a mao
+        var quadro = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Descartar(quadro.GetComponent<Collider>());
+        quadro.name  = "Painel";
+        quadro.layer = CAMADA;
+        painel = quadro.transform;
+        painel.SetParent(cgo.transform, false);
+        painel.localPosition = Vector3.forward;
+        var r = quadro.GetComponent<MeshRenderer>();
+        r.sharedMaterial    = material;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows    = false;
+
         // As demais cameras deixam de ver a camada da mao
         foreach (var outra in Camera.allCameras)
             if (outra != camera3D) outra.cullingMask &= ~(1 << CAMADA);
@@ -237,106 +219,11 @@ public class MaoCapsulas3D : MonoBehaviour
         PosicionarCamera();
     }
 
-    Material CriarMaterial(Material reserva, Color cor, Color sombra, float contorno)
-    {
-        Material m;
-        var shader = Shader.Find("DitadoEstrelado/MaoCapsula");
-        if (shader != null)
-        {
-            m = new Material(shader);
-            m.SetColor("_Cor", cor);
-            m.SetColor("_CorSombra", sombra);
-            m.SetColor("_CorContorno", corContorno);
-            m.SetFloat("_Contorno", contorno);
-        }
-        else
-        {
-            // Sem o shader proprio: material padrao do pipeline, sem contorno
-            m = new Material(reserva);
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", cor);
-            if (m.HasProperty("_Color"))     m.SetColor("_Color", cor);
-        }
-        materiais.Add(m);
-        return m;
-    }
-
-    Transform CriarPeca(string nome, Mesh malha, Material material)
-    {
-        var go = new GameObject(nome);
-        go.layer = CAMADA;
-        go.transform.SetParent(raizDaMao, false);
-        go.AddComponent<MeshFilter>().sharedMesh = malha;
-        var r = go.AddComponent<MeshRenderer>();
-        r.sharedMaterial = material;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        r.receiveShadows = false;
-        return go.transform;
-    }
-
-    // Tronco de cone de altura 1 ao longo do eixo Y, raio r0 em y=0 e r1 em
-    // y=1. Na cena ele e esticado so no Y (o comprimento do osso), entao os
-    // raios continuam valendo em unidades reais.
-    Mesh Tronco(float r0, float r1, bool comTampas)
-    {
-        const int LADOS = 20;
-        var vertices = new List<Vector3>();
-        var normais  = new List<Vector3>();
-        var tri      = new List<int>();
-
-        for (int i = 0; i <= LADOS; i++)
-        {
-            float ang = i * Mathf.PI * 2f / LADOS;
-            float c = Mathf.Cos(ang), s = Mathf.Sin(ang);
-            Vector3 n = new Vector3(c, r0 - r1, s).normalized;
-            vertices.Add(new Vector3(c * r0, 0f, s * r0)); normais.Add(n);
-            vertices.Add(new Vector3(c * r1, 1f, s * r1)); normais.Add(n);
-        }
-        for (int i = 0; i < LADOS; i++)
-        {
-            int a = i * 2, b = a + 1, c = a + 2, d = a + 3;
-            tri.Add(a); tri.Add(b); tri.Add(c);
-            tri.Add(c); tri.Add(b); tri.Add(d);
-        }
-
-        if (comTampas)
-            for (int lado = 0; lado < 2; lado++)
-            {
-                float y = lado, r = (lado == 0) ? r0 : r1;
-                Vector3 n = (lado == 0) ? Vector3.down : Vector3.up;
-                int centro = vertices.Count;
-                vertices.Add(new Vector3(0f, y, 0f)); normais.Add(n);
-                for (int i = 0; i <= LADOS; i++)
-                {
-                    float ang = i * Mathf.PI * 2f / LADOS;
-                    vertices.Add(new Vector3(Mathf.Cos(ang) * r, y, Mathf.Sin(ang) * r));
-                    normais.Add(n);
-                }
-                for (int i = 0; i < LADOS; i++)
-                {
-                    int a = centro + 1 + i, b = a + 1;
-                    if (lado == 0) { tri.Add(centro); tri.Add(a); tri.Add(b); }
-                    else           { tri.Add(centro); tri.Add(b); tri.Add(a); }
-                }
-            }
-
-        var malha = new Mesh { name = "Tronco" };
-        malha.SetVertices(vertices);
-        malha.SetNormals(normais);
-        malha.SetTriangles(tri, 0);
-        malha.RecalculateBounds();
-        // A peca muda de tamanho a cada quadro: limites folgados evitam que
-        // ela suma por engano no recorte da camera
-        malha.bounds = new Bounds(new Vector3(0f, 0.5f, 0f), new Vector3(2f, 2f, 2f));
-        malhasCriadas.Add(malha);
-        return malha;
-    }
-
     void OnDestroy()
     {
         if (camera3D != null) camera3D.targetTexture = null;
         if (Textura != null) { Textura.Release(); Descartar(Textura); }
-        foreach (var m in materiais)     Descartar(m);
-        foreach (var m in malhasCriadas) Descartar(m);
+        Descartar(material);
     }
 
     static void Descartar(Object o)
@@ -389,6 +276,25 @@ public class MaoCapsulas3D : MonoBehaviour
             Vector3 dir = p[i] - p[i - 1];
             if (dir.sqrMagnitude < 1e-8f) dir = q[i - 1] - q[0];
             q[i] = q[i - 1] + dir.normalized * comprimento[i];
+        }
+        return q;
+    }
+
+    // Proporcoes de mao cheinha: alarga a palma e encurta um pouco os dedos.
+    // Cada dedo se desloca inteiro com a sua base, e o polegar acompanha o
+    // indicador, para as pontas que se tocam (F, D, O) continuarem se tocando.
+    Vector3[] DarForma(Vector3[] corrigida)
+    {
+        Vector3[] p = FixarComprimentos(corrigida);
+        Vector3 lado = GiroDaPalma(p) * Vector3.right;
+        var q = new Vector3[21];
+        q[0] = p[0];
+        for (int b = 1; b < 21; b += 4)
+        {
+            float x = Vector3.Dot(p[b == 1 ? 5 : b] - p[0], lado);
+            q[b] = p[b] + lado * (x * (larguraDaPalma - 1f));
+            for (int i = b + 1; i < b + 4; i++)
+                q[i] = q[i - 1] + (p[i] - p[i - 1]) * tamanhoDosDedos;
         }
         return q;
     }
@@ -702,6 +608,11 @@ public class MaoCapsulas3D : MonoBehaviour
             giroExtraV = Mathf.Lerp(giroExtraV, 0f, k);
         }
         PosicionarCamera();
+
+        // No tablet a imagem da mao e refeita quadro sim, quadro nao: poupa
+        // bateria e nao se percebe numa animacao lenta
+        if (Application.isMobilePlatform)
+            camera3D.enabled = (Time.frameCount % 2) == 0;
     }
 
     // ── Giro pelo usuario (arrastar sobre a imagem da mao) ──────────────────
@@ -744,11 +655,11 @@ public class MaoCapsulas3D : MonoBehaviour
         float minW = float.MaxValue, maxW = float.MinValue;
         foreach (var bruta in poses)
         {
-            var p = FixarComprimentos(bruta);
+            var p = DarForma(bruta);
             for (int i = 0; i < 21; i++)
             {
                 float u = Vector3.Dot(p[i], dir), v = Vector3.Dot(p[i], cima);
-                float w = Vector3.Dot(p[i], frente), r = RAIO[i] + 0.03f;
+                float w = Vector3.Dot(p[i], frente), r = RAIO[i] * grossura + 0.04f;
                 minU = Mathf.Min(minU, u - r); maxU = Mathf.Max(maxU, u + r);
                 minV = Mathf.Min(minV, v - r); maxV = Mathf.Max(maxV, v + r);
                 minW = Mathf.Min(minW, w - r); maxW = Mathf.Max(maxW, w + r);
@@ -773,142 +684,116 @@ public class MaoCapsulas3D : MonoBehaviour
         float k = pesoDaLetra;
         Vector3 centro = Vector3.Lerp(enqAberto.centro, enqLetra.centro, k);
         float distancia = Mathf.Lerp(enqAberto.distancia, enqLetra.distancia, k);
-        float meiaProf  = Mathf.Lerp(enqAberto.meiaProfundidade, enqLetra.meiaProfundidade, k);
-
-        foreach (var m in materiais)
-        {
-            m.SetFloat("_ProfCentro", distancia);
-            m.SetFloat("_ProfFaixa",  meiaProf);
-        }
 
         camera3D.fieldOfView = campoDeVisao;
         Quaternion g = GiroDaCamera(true);
         Vector3 alvo = raizDaMao.TransformPoint(centro);
         camera3D.transform.position = alvo - g * Vector3.forward * distancia;
         camera3D.transform.rotation = g;
+
+        // O painel cobre exatamente o que a camera ve
+        float meia = Mathf.Tan(campoDeVisao * 0.5f * Mathf.Deg2Rad);
+        painel.localScale = new Vector3(meia * 2f, meia * 2f, 1f);
+
+        material.SetVector("_Olho",  centro - g * Vector3.forward * distancia);
+        material.SetVector("_EixoX", g * Vector3.right * meia);
+        material.SetVector("_EixoY", g * Vector3.up * meia);
+        material.SetVector("_EixoZ", g * Vector3.forward);
+        material.SetFloat("_Pixel",  2f * meia / Textura.width);
+
+        material.SetColor("_Cor", corPele);
+        material.SetColor("_CorSombra", corSombra);
+        material.SetColor("_CorRubor", corRubor);
+        material.SetColor("_CorUnha", corUnha);
+        material.SetColor("_CorManga", corManga);
+        material.SetColor("_CorPunho", corPunho);
+        material.SetColor("_CorContorno", corContorno);
+    }
+
+    Vector4 Ponto(Vector3 posicao, float raio)
+    {
+        return new Vector4(posicao.x, posicao.y, posicao.z, raio * grossura);
     }
 
     void AplicarPose(Vector3[] corrigida)
     {
         if (corrigida == null || corrigida.Length < 21) return;
-        Vector3[] p = FixarComprimentos(corrigida);
-
-        for (int i = 0; i < 21; i++) juntas[i].localPosition = p[i];
-
-        for (int i = 0; i < ossos.Length; i++)
-        {
-            Vector3 a = p[OSSOS[i, 0]], b = p[OSSOS[i, 1]];
-            Vector3 d = b - a;
-            float len = d.magnitude;
-            ossos[i].localPosition = a;
-            ossos[i].localRotation = (len > 1e-5f)
-                ? Quaternion.FromToRotation(Vector3.up, d) : Quaternion.identity;
-            ossos[i].localScale = new Vector3(1f, Mathf.Max(len, 1e-4f), 1f);
-        }
+        Vector3[] p = DarForma(corrigida);
 
         Quaternion giro = GiroDaPalma(p);
-        Vector3 cimaDaMao = giro * Vector3.up;
-        Vector3 ladoDaMao = giro * Vector3.right;
-        Vector3 dorso     = giro * Vector3.back * sinalDaPalma;
+        Vector3 cima   = giro * Vector3.up;
+        Vector3 lado   = giro * Vector3.right;                  // para o indicador
+        Vector3 frente = giro * Vector3.forward * sinalDaPalma; // para fora da palma
 
-        // Unhas: no lado de fora da ultima falange. Os dedos dobram em torno
-        // do eixo que atravessa a mao (lado), entao o "lado de fora" de cada
-        // falange e perpendicular a ela e a esse eixo.
-        for (int u = 0; u < unhas.Length; u++)
+        // Palma: um trecho do pulso ate a base de cada dedo...
+        for (int d = 0; d < 4; d++)
         {
-            int ant = UNHAS[u, 0], ponta = UNHAS[u, 1];
-            Vector3 ao = p[ponta] - p[ant];
-            if (ao.sqrMagnitude < 1e-8f) { unhas[u].gameObject.SetActive(false); continue; }
-            ao.Normalize();
-            Vector3 fora = Vector3.Cross(ao, ladoDaMao);
-            if (Vector3.Dot(Vector3.Cross(cimaDaMao, ladoDaMao), dorso) < 0f) fora = -fora;
-            if (fora.sqrMagnitude < 1e-6f) fora = dorso;
-            fora.Normalize();
+            int b = 5 + d * 4;
+            trechosDaPalma[d * 2]     = Ponto(p[0] + (p[b] - p[0]) * 0.18f, 0.150f);
+            trechosDaPalma[d * 2 + 1] = Ponto(p[b], RAIO[b] * 1.04f);
+        }
+        // ...a almofada do polegar e a lateral do dedo minimo
+        trechosDaPalma[8]  = Ponto(Vector3.Lerp(p[0], p[1], 0.55f), 0.150f);
+        trechosDaPalma[9]  = Ponto(p[2], RAIO[2] * 1.02f);
+        Vector3 fora = -lado * 0.03f + frente * 0.03f;
+        trechosDaPalma[10] = Ponto(Vector3.Lerp(p[0], p[17], 0.25f) + fora, 0.160f);
+        trechosDaPalma[11] = Ponto(Vector3.Lerp(p[0], p[17], 0.70f) + fora, 0.145f);
 
-            float r = RAIO[ponta];
-            unhas[u].gameObject.SetActive(true);
-            unhas[u].localPosition = Vector3.Lerp(p[ant], p[ponta], 0.62f) + fora * (r * 0.80f);
-            unhas[u].localRotation = Quaternion.LookRotation(fora, ao);
-            unhas[u].localScale    = new Vector3(r * 1.30f, r * 1.75f, r * 0.42f);
+        for (int d = 0; d < 5; d++)
+        {
+            int b = 1 + d * 4;
+            if (d == 0)
+            {
+                // O polegar tem uma falange a menos: a ultima e dividida em duas
+                dedos[0] = Ponto(p[2], RAIO[2]);
+                dedos[1] = Ponto(p[3], RAIO[3]);
+                dedos[2] = Ponto(Vector3.Lerp(p[3], p[4], 0.5f), RAIO[3] * 0.98f);
+                dedos[3] = Ponto(p[4], RAIO[4]);
+            }
+            else
+                for (int i = 0; i < 4; i++) dedos[d * 4 + i] = Ponto(p[b + i], RAIO[b + i]);
+
+            // Esfera que envolve o dedo, com folga para a fusao com a palma
+            Vector3 centro = Vector3.zero;
+            for (int i = 0; i < 4; i++) centro += (Vector3)dedos[d * 4 + i];
+            centro *= 0.25f;
+            float raio = 0f;
+            for (int i = 0; i < 4; i++)
+                raio = Mathf.Max(raio, ((Vector3)dedos[d * 4 + i] - centro).magnitude
+                                       + dedos[d * 4 + i].w);
+            limites[d] = new Vector4(centro.x, centro.y, centro.z, raio + 0.05f);
+
+            // Unha: do lado de fora da ultima falange. Os dedos dobram em
+            // torno do eixo que atravessa a mao; o polegar, em torno de um
+            // eixo que sai da palma, inclinado para os dedos.
+            Vector3 eixo = (p[b + 3] - p[b + 2]).normalized;
+            Vector3 dorso = (d == 0)
+                ? 0.8f * (Vector3.Dot(eixo, cima) * lado - Vector3.Dot(eixo, lado) * cima)
+                + 0.6f * (Vector3.Dot(eixo, frente) * lado - Vector3.Dot(eixo, lado) * frente)
+                : Vector3.Dot(eixo, frente) * cima - Vector3.Dot(eixo, cima) * frente;
+            if (dorso.sqrMagnitude < 1e-6f) dorso = -frente;
+            float r = RAIO[b + 3];
+            unhaPos[d]  = Ponto(p[b + 3] + eixo * (r * grossura * 0.10f), r);
+            unhaCima[d] = dorso.normalized;
+            unhaEixo[d] = eixo;
         }
 
-        // Antebraco (manga), continuando o eixo da palma para baixo
-        antebraco.gameObject.SetActive(mostrarAntebraco);
-        if (mostrarAntebraco)
-        {
-            Vector3 inicio = p[0] - cimaDaMao * 0.85f;
-            antebraco.localPosition = inicio;
-            antebraco.localRotation = Quaternion.FromToRotation(Vector3.up, cimaDaMao);
-            antebraco.localScale    = new Vector3(1f, 0.70f, 1f);
-        }
+        // Esfera que envolve tudo: limita ate onde o shader procura a mao
+        Vector3 meio = Vector3.zero;
+        for (int i = 0; i < 21; i++) meio += p[i];
+        meio /= 21f;
+        float maior = 0f;
+        for (int i = 0; i < 21; i++) maior = Mathf.Max(maior, (p[i] - meio).magnitude);
+        voltaDaMao = new Vector4(meio.x, meio.y, meio.z, maior + 1.2f);
 
-        MontarPalma(p);
-    }
-
-    // Placa fechada sobre o contorno da palma, levemente abaulada no meio
-    readonly List<Vector3> vPalma = new List<Vector3>();
-    readonly List<int>     tPalma = new List<int>();
-
-    void MontarPalma(Vector3[] p)
-    {
-        int n = ANEL_DA_PALMA.Length;
-        Vector3 centro = Vector3.zero;
-        for (int i = 0; i < n; i++) centro += p[ANEL_DA_PALMA[i]];
-        centro /= n;
-
-        // Normal do plano da palma (metodo de Newell, estavel para poligonos
-        // que nao sao perfeitamente planos)
-        Vector3 normal = Vector3.zero;
-        for (int i = 0; i < n; i++)
-        {
-            Vector3 a = p[ANEL_DA_PALMA[i]], b = p[ANEL_DA_PALMA[(i + 1) % n]];
-            normal.x += (a.y - b.y) * (a.z + b.z);
-            normal.y += (a.z - b.z) * (a.x + b.x);
-            normal.z += (a.x - b.x) * (a.y + b.y);
-        }
-        if (normal.sqrMagnitude < 1e-10f) normal = Vector3.forward;
-        normal.Normalize();
-
-        float h = MEIA_ESPESSURA_PALMA, bojo = 0.045f;
-        vPalma.Clear(); tPalma.Clear();
-
-        // Faces da frente e de tras: leque a partir do centro
-        for (int face = 0; face < 2; face++)
-        {
-            float s = (face == 0) ? 1f : -1f;
-            int c = vPalma.Count;
-            vPalma.Add(centro + normal * (s * (h + bojo)));
-            for (int i = 0; i < n; i++) vPalma.Add(p[ANEL_DA_PALMA[i]] + normal * (s * h));
-            for (int i = 0; i < n; i++)
-                Triangulo(c, c + 1 + i, c + 1 + (i + 1) % n, normal * s);
-        }
-
-        // Laterais
-        for (int i = 0; i < n; i++)
-        {
-            Vector3 a = p[ANEL_DA_PALMA[i]], b = p[ANEL_DA_PALMA[(i + 1) % n]];
-            Vector3 fora = ((a + b) * 0.5f - centro);
-            int v = vPalma.Count;
-            vPalma.Add(a + normal * h); vPalma.Add(b + normal * h);
-            vPalma.Add(b - normal * h); vPalma.Add(a - normal * h);
-            Triangulo(v, v + 1, v + 2, fora);
-            Triangulo(v, v + 2, v + 3, fora);
-        }
-
-        malhaDaPalma.Clear();
-        malhaDaPalma.SetVertices(vPalma);
-        malhaDaPalma.SetTriangles(tPalma, 0);
-        malhaDaPalma.RecalculateNormals();
-        malhaDaPalma.RecalculateBounds();
-    }
-
-    // Acrescenta um triangulo com a face voltada para 'normalDesejada'
-    // (no Unity a face visivel e a do produto vetorial (b-a) x (c-a))
-    void Triangulo(int a, int b, int c, Vector3 normalDesejada)
-    {
-        Vector3 n = Vector3.Cross(vPalma[b] - vPalma[a], vPalma[c] - vPalma[a]);
-        tPalma.Add(a);
-        if (Vector3.Dot(n, normalDesejada) >= 0f) { tPalma.Add(b); tPalma.Add(c); }
-        else                                       { tPalma.Add(c); tPalma.Add(b); }
+        material.SetVectorArray("_Palma",    trechosDaPalma);
+        material.SetVectorArray("_Dedo",     dedos);
+        material.SetVectorArray("_Limite",   limites);
+        material.SetVectorArray("_UnhaPos",  unhaPos);
+        material.SetVectorArray("_UnhaCima", unhaCima);
+        material.SetVectorArray("_UnhaEixo", unhaEixo);
+        material.SetVector("_Pulso", Ponto(p[0], RAIO[0]));
+        material.SetVector("_Braco", -cima);
+        material.SetVector("_Volta", voltaDaMao);
     }
 }

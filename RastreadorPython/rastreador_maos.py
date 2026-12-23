@@ -43,6 +43,70 @@ MODELO  = os.path.join(PASTA, "hand_landmarker.task")
 
 # ── Deteccao ─────────────────────────────────────────────────────────────────
 
+class FiltroDeRosto:
+    """Descarta a "mao" que o MediaPipe as vezes enxerga na boca ou na barba.
+
+    Quem esta na frente do rosto esta mais perto da camera do que ele. Entao
+    uma palma de verdade nunca aparece ali muito menor do que o rosto. As
+    falsas medem ate 0,32 da largura do rosto; as reais, em geral, mais de 0,5.
+    O limite fica rente as falsas porque em C, I, L e V a palma aparece curta.
+    """
+
+    PALMA_MINIMA = 0.33     # tamanho da palma / largura do rosto
+    INTERVALO    = 10       # procura o rosto a cada tantos quadros
+    VALIDADE     = 90       # quadros em que um rosto visto ainda vale (a
+                            # propria mao pode estar cobrindo o rosto)
+    OSSOS = ((0, 5), (0, 9), (0, 17), (5, 17))   # comprimento e largura da palma
+
+    def __init__(self):
+        self.rostos, self.idade, self.espera = [], 0, 0
+        self.cascata = None
+        try:
+            cascata = cv2.CascadeClassifier(os.path.join(
+                cv2.data.haarcascades, "haarcascade_frontalface_default.xml"))
+            if not cascata.empty():
+                self.cascata = cascata
+        except (AttributeError, cv2.error):
+            pass
+        if self.cascata is None:
+            print("Aviso: detector de rosto indisponivel neste OpenCV; "
+                  "o filtro de maos falsas no rosto fica desligado.")
+
+    def atualizar(self, quadro):
+        """Chamar uma vez por quadro."""
+        self.idade  += 1
+        self.espera -= 1
+        if self.idade > self.VALIDADE:
+            self.rostos = []
+        if self.espera <= 0:
+            self._procurar(quadro)
+
+    def _procurar(self, quadro):
+        self.espera = self.INTERVALO
+        if self.cascata is None:
+            return
+        escala = quadro.shape[1] / 480.0
+        cinza = cv2.equalizeHist(cv2.cvtColor(cv2.resize(
+            quadro, (480, round(quadro.shape[0] / escala))), cv2.COLOR_BGR2GRAY))
+        rostos = self.cascata.detectMultiScale(cinza, 1.1, 5, minSize=(45, 45))
+        if len(rostos):
+            self.rostos, self.idade = np.asarray(rostos) * escala, 0
+
+    def falsa(self, quadro, pontos):
+        """pontos: 21x3 em pixels. True se for pequena demais para ser mao."""
+        if len(self.rostos) == 0 and self.espera < self.INTERVALO:
+            self._procurar(quadro)      # mao nova e nenhum rosto conhecido
+        x, y = (pontos[:, :2].min(axis=0) + pontos[:, :2].max(axis=0)) / 2
+        palma = max(np.linalg.norm(pontos[a] - pontos[b]) for a, b in self.OSSOS)
+        for rx, ry, rl, ra in self.rostos:
+            # A caixa do rosto termina perto da boca: desce mais para o queixo
+            sobre_o_rosto = (abs(x - rx - rl / 2) < 0.6 * rl and
+                             -0.1 * ra < y - ry < 1.25 * ra)
+            if sobre_o_rosto and palma < self.PALMA_MINIMA * rl:
+                return True
+        return False
+
+
 class RastreadorDeMao:
     """Encontra a mao no quadro inteiro e depois a acompanha.
 
@@ -73,6 +137,7 @@ class RastreadorDeMao:
         self.tamanho    = 0.0           # ultimo tamanho da mao, em pixels
         self.velocidade = np.zeros(2)   # quanto ela andou no ultimo quadro
         self.vez        = 0
+        self.filtro     = FiltroDeRosto()
 
     def processar(self, quadro, carimbo_ms):
         """Devolve (confianca, pontos 21x3 em 0..1 do quadro inteiro) ou None."""
@@ -80,6 +145,7 @@ class RastreadorDeMao:
         # O MediaPipe exige carimbos de tempo sempre crescentes
         self.carimbo = max(self.carimbo, carimbo_ms - 1)
 
+        self.filtro.atualizar(quadro)
         seguindo = self.janela is not None
         for janela in self._candidatas(larg, alt):
             achado = self._detectar(quadro, janela)
@@ -90,7 +156,15 @@ class RastreadorDeMao:
                 # Acabou de (re)encontrar a mao: a primeira leitura parte so da
                 # palma e sai grosseira. A segunda ja parte dos 21 pontos.
                 achado = self._detectar(quadro, janela) or achado
-            pontos = achado[1][:, :2] * (larg, alt)
+            pontos = achado[1] * (larg, alt, larg)
+            if self.filtro.falsa(quadro, pontos):
+                # Tapa a mao falsa e segue procurando a verdadeira. A leitura
+                # extra faz o MediaPipe esquecer o que estava seguindo.
+                quadro = self._tapar(quadro, pontos)
+                self._detectar(quadro, janela)
+                seguindo = False
+                continue
+            pontos = pontos[:, :2]
             menor, maior = pontos.min(axis=0), pontos.max(axis=0)
             centro = (menor + maior) / 2
             self.velocidade = (centro - self.centro if self.centro is not None
@@ -155,6 +229,18 @@ class RastreadorDeMao:
         pontos[:, 2] *= l / larg
         confianca = r.handedness[0][0].score if r.handedness else 1.0
         return confianca, pontos
+
+    @staticmethod
+    def _tapar(quadro, pontos):
+        """Copia do quadro com a regiao desses pontos coberta de cor lisa."""
+        alt, larg = quadro.shape[:2]
+        menor, maior = pontos[:, :2].min(axis=0), pontos[:, :2].max(axis=0)
+        folga = 0.3 * (maior - menor).max()
+        x0, y0 = np.clip(menor - folga, 0, (larg - 1, alt - 1)).astype(int)
+        x1, y1 = np.clip(maior + folga, 1, (larg, alt)).astype(int)
+        copia = quadro.copy()
+        copia[y0:y1, x0:x1] = quadro[y0:y1, x0:x1].mean(axis=(0, 1))
+        return copia
 
     @staticmethod
     def _quadrado(cx, cy, lado, larg, alt):

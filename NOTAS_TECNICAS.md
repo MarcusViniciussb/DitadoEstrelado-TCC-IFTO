@@ -45,6 +45,12 @@ pública de Passos et al. coladas num quadro 720p, após cinco quadros:
 depende da luz: com pouca luz a webcam testada cai de 30 para 15 quadros por
 segundo, porque a exposição automática alonga cada quadro.
 
+O MediaPipe às vezes enxerga uma mão na boca ou na barba. Um filtro procura o
+rosto e descarta a mão que aparece sobre ele com a palma menor que 0,33 da
+largura do rosto: uma mão de verdade ali está mais perto da câmera do que o rosto
+e não pode parecer tão pequena. O filtro depende de o rosto estar visível de
+frente e vale só para o computador.
+
 ### Distribuição
 
 | Plataforma | Formato | Requisitos |

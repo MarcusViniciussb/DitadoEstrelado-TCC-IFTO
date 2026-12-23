@@ -1,7 +1,7 @@
 // Conducao do teste com usuario: 27 letras, 5 tentativas de ate 10 segundos.
 import { Reconhecedor, LETRAS, temMovimento } from "./reconhecedor.js";
 
-const VERSAO = "web-1.0";
+const VERSAO = "web-1.1";
 const TENTATIVAS = 5, LIMITE = 10000, SEGURAR = 350, INTERVALO = 100;
 const CHAVE = "ditado-estrelado-teste";
 const $ = id => document.getElementById(id);
@@ -46,6 +46,8 @@ $("perfil").onsubmit = e => {
   };
   comecar(e.submitter ?? e.target.querySelector("button"));
 };
+
+$("b-ligar").disabled = false;   // so depois de a pagina estar pronta
 
 async function comecar(botao) {
   const texto = botao.textContent;
@@ -169,9 +171,9 @@ async function fazerLetra(letra) {
     $("recado").textContent = r.aceita ? "Reconhecida!" : "Não reconhecida desta vez.";
     document.querySelector(".moldura").classList.add(r.aceita ? "certo" : "errado");
     tocar(r.aceita);
-    await dormir(1100);
+    await dormir(800);
     document.querySelector(".moldura").classList.remove("certo", "errado");
-    if (daLetra() < TENTATIVAS) await abaixarMao();
+    if (daLetra() < TENTATIVAS) await desfazerSinal(letra);
   }
 
   if (interromper === "pular") {
@@ -184,21 +186,32 @@ async function fazerLetra(letra) {
   $("b-pausar").hidden = $("b-pular").hidden = true;
 }
 
-// Cada tentativa e um sinal refeito, e nao a mesma mao que ficou parada
-async function abaixarMao() {
-  $("recado").textContent = "Abaixe a mão e prepare-se para repetir.";
+const ler = letra => temMovimento(letra) ? reconhecedor.movimento(camera.janela, camera.aspecto)
+                                        : reconhecedor.parada(camera.pontos, camera.aspecto);
+
+// Cada tentativa e um sinal refeito, e nao a mesma mao que ficou parada. Nao e
+// preciso abaixar a mao: basta o sistema deixar de ler a letra por um instante.
+async function desfazerSinal(letra) {
+  if (temMovimento(letra)) {
+    $("recado").textContent = "Volte ao começo do movimento, sem abaixar a mão.";
+    await dormir(700);
+    return;
+  }
   const inicio = performance.now();
-  let fora = 0;
-  while (!interromper && performance.now() - inicio < 6000 && fora < 4) {
+  let desfeito = 0;
+  while (!interromper && desfeito < 3) {
+    $("recado").textContent = performance.now() - inicio < 5000
+      ? "Relaxe os dedos e refaça o sinal, sem abaixar a mão."
+      : "Ainda vejo a letra " + letra + ". Abra bem a mão ou tire-a da imagem por um instante.";
     await dormir(100);
-    fora = camera.maoVista ? 0 : fora + 1;
+    desfeito = camera.maoVista && camera.pontos && ler(letra).letra === letra ? 0 : desfeito + 1;
   }
 }
 
 async function tentar(letra, numero) {
   $("barra").style.width = "0";
   $("recado").textContent = "Tentativa " + numero + ": prepare-se.";
-  for (const n of [2, 1]) {
+  for (const n of numero === 1 ? [2, 1] : [1]) {
     $("contagem").textContent = n;
     await dormir(700);
     if (interromper) return null;
@@ -206,7 +219,7 @@ async function tentar(letra, numero) {
   $("contagem").textContent = "";
   $("recado").textContent = "Faça o sinal agora!";
 
-  const movimento = temMovimento(letra), parecidas = new Map();
+  const parecidas = new Map();
   camera.esquecerMovimento();
   const inicio = performance.now(), q0 = camera.quadros, m0 = camera.quadrosComMao;
   let certoDesde = 0, leituras = 0, menor = Infinity, aceita = false, agora = inicio;
@@ -221,8 +234,7 @@ async function tentar(letra, numero) {
     $("barra").style.width = Math.min(100, 100 * (agora - inicio) / LIMITE) + "%";
     if (!camera.maoVista || !camera.pontos) { certoDesde = 0; continue; }
 
-    const r = movimento ? reconhecedor.movimento(camera.janela, camera.aspecto)
-                        : reconhecedor.parada(camera.pontos, camera.aspecto);
+    const r = ler(letra);
     if (r.parecida) {
       leituras++;
       const nome = r.letra ?? "nenhuma";

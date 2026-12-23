@@ -2,7 +2,9 @@
 
 Conduz o teste com usuário a distância: 27 letras, cinco tentativas de até dez
 segundos cada, com o mesmo critério do modo "Aprenda os sinais" (o sinal precisa
-ser reconhecido por 0,35 s seguidos). No fim gera um CSV com uma linha por
+ser reconhecido por 0,35 s seguidos). Entre as tentativas não é preciso abaixar a
+mão, mas o sinal tem de ser desfeito: a próxima só começa quando o sistema deixa
+de ler a letra. No fim gera um CSV com uma linha por
 tentativa. A imagem da câmera não é gravada nem enviada.
 
 - `reconhecedor.js`: o método de `Assets/ReconhecedorLibras.cs`. Conferido contra

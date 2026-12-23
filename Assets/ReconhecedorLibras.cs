@@ -480,9 +480,117 @@ public class ReconhecedorLibras : MonoBehaviour
 
     private float tempoUltimoDebugDinamico = 0f;
 
+    // ── O movimento foi mesmo feito? ────────────────────────────────────────
+    //
+    // O banco guarda cada quadro em relacao ao pulso, entao o caminho da mao no
+    // ar nao esta nele: o DTW compara so a forma e o giro da mao. Sozinho, ele
+    // aceitava a mao parada na forma certa. Aqui se confere o caminho, medido em
+    // palmas (do pulso a base do medio) no rastro dos ultimos segundos.
+    //
+    //   Z        a ponta do indicador faz os tres tracos: lado, diagonal para
+    //            baixo e lado de novo. Vale o Z legivel para quem faz ou para
+    //            quem ve
+    //   H, J     a palma gira
+    //   K, W, X  a mao se desloca, em qualquer direcao
+    //   Ç        a mao treme: vai, volta e vai de novo
+    const float TRACO_DO_Z = 0.4f, GIRO_DO_H = 0.35f, GIRO_DO_J = 0.5f;
+    const float DESLOCAMENTO_MINIMO = 0.5f, TREMOR_MINIMO = 0.15f;
+
+    public bool MovimentoCompleto(string letra, List<Vector3[]> rastro)
+    {
+        int n = (rastro != null) ? rastro.Count : 0;
+        if (n < 6) return false;
+
+        // Proporcao real: X e profundidade chegam em fracao da largura do quadro
+        var palmas = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 v = rastro[i][9] - rastro[i][0];
+            palmas[i] = new Vector3(v.x * aspectoDaCamera, v.y,
+                                    temProfundidade ? v.z * aspectoDaCamera : 0f).magnitude;
+        }
+        System.Array.Sort(palmas);
+        float palma = Mathf.Max(palmas[n / 2], 0.0001f);
+
+        int ponto = (letra == "Z" || letra == "Ç") ? 8 : (letra == "X") ? 5 : 12;
+        float[] x = new float[n], y = new float[n], lado = new float[n];
+        for (int i = 0; i < n; i++)
+        {
+            x[i]    = rastro[i][ponto].x * aspectoDaCamera / palma;
+            y[i]    = rastro[i][ponto].y / palma;
+            lado[i] = (rastro[i][5].x - rastro[i][17].x) * aspectoDaCamera / palma;
+        }
+
+        switch (letra)
+        {
+            case "Z": return DesenhouZ(x, y);
+            case "H": return Extensao(lado) >= GIRO_DO_H;
+            case "J": return Extensao(lado) >= GIRO_DO_J;
+            case "Ç": return Viradas(x, TREMOR_MINIMO).Count >= 4 ||
+                             Viradas(y, TREMOR_MINIMO).Count >= 4;
+            default:
+                float dx = Extensao(x), dy = Extensao(y);
+                return Mathf.Sqrt(dx * dx + dy * dy) >= DESLOCAMENTO_MINIMO;
+        }
+    }
+
+    static float Extensao(float[] v) { return Mathf.Max(v) - Mathf.Min(v); }
+
+    // Pontos em que o valor muda de sentido, contando o inicio e o fim. Idas e
+    // voltas menores que o minimo sao tremor e nao contam.
+    static List<int> Viradas(float[] v, float minimo)
+    {
+        var viradas = new List<int>();
+        int menor = 0, maior = 0, extremo = 0, sentido = 0;
+        for (int i = 1; i < v.Length; i++)
+        {
+            if (sentido == 0)
+            {
+                if (v[i] < v[menor]) menor = i;
+                if (v[i] > v[maior]) maior = i;
+                if (v[maior] - v[menor] < minimo) continue;
+                sentido = (menor < maior) ? 1 : -1;
+                viradas.Add(Mathf.Min(menor, maior));
+                extremo = i;
+            }
+            else if ((v[i] - v[extremo]) * sentido > 0f) extremo = i;
+            else if ((v[extremo] - v[i]) * sentido >= minimo)
+            {
+                viradas.Add(extremo);
+                sentido = -sentido;
+                extremo = i;
+            }
+        }
+        if (sentido != 0) viradas.Add(extremo);
+        return viradas;
+    }
+
+    static bool DesenhouZ(float[] x, float[] y)
+    {
+        var v = Viradas(x, TRACO_DO_Z);
+        for (int i = 0; i + 3 < v.Count; i++)
+        {
+            int a = v[i], b = v[i + 1], c = v[i + 2], d = v[i + 3];
+            float cima = Mathf.Abs(x[b] - x[a]), diagonal = Mathf.Abs(x[c] - x[b]),
+                  baixo = Mathf.Abs(x[d] - x[c]);
+            if (y[b] - y[c] >= Mathf.Max(0.3f, 0.3f * diagonal) &&   // a diagonal desce
+                Mathf.Abs(y[b] - y[a]) <= 0.7f * cima &&             // os outros sao deitados
+                Mathf.Abs(y[d] - y[c]) <= 0.7f * baixo &&
+                baixo >= 0.6f * diagonal) return true;               // e o ultimo chegou ao fim
+        }
+        return false;
+    }
+
     // Compara a janela de movimento atual com os movimentos gravados.
     // Retorna a letra vencedora ou "Desconhecido".
-    public string ClassificarSinalDinamico(List<Vector3[]> janelaAbsoluta)
+    public string ClassificarSinalDinamico(List<Vector3[]> janelaAbsoluta, List<Vector3[]> rastro)
+    {
+        string letra = FormaDoSinalDinamico(janelaAbsoluta);
+        return letra == "Desconhecido" || MovimentoCompleto(letra, rastro) ? letra : "Desconhecido";
+    }
+
+    // So a forma e o giro da mao, por DTW, sem conferir o caminho
+    public string FormaDoSinalDinamico(List<Vector3[]> janelaAbsoluta)
     {
         if (bancoDeDados == null || bancoDeDados.sinaisDinamicos == null ||
             bancoDeDados.sinaisDinamicos.Count == 0 ||

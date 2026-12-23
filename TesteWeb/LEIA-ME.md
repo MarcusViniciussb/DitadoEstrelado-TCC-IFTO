@@ -8,7 +8,8 @@ de ler a letra. No fim gera um CSV com uma linha por
 tentativa. A imagem da câmera não é gravada nem enviada.
 
 - `reconhecedor.js`: o método de `Assets/ReconhecedorLibras.cs`. Conferido contra
-  o C# em 790 casos (706 parados, 84 com movimento), com decisões iguais em todos.
+  o C# em 790 casos (706 parados, 84 com movimento), com decisões iguais em todos,
+  e em 928 movimentos simulados, completos e incompletos.
 - `camera.js`: MediaPipe 0.10.35, a versão usada no jogo, sempre no processador.
   Na placa de vídeo os pontos mudam até 10 pixels.
 - `dados/banco.json`: as 557 amostras de `Assets/MeuAlfabeto.asset` (515 paradas

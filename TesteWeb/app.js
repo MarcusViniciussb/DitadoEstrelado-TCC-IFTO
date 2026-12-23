@@ -1,7 +1,7 @@
 // Conducao do teste com usuario: 27 letras, 5 tentativas de ate 10 segundos.
 import { Reconhecedor, LETRAS, temMovimento } from "./reconhecedor.js";
 
-const VERSAO = "web-1.2";
+const VERSAO = "web-1.3";
 const TENTATIVAS = 5, LIMITE = 10000, SEGURAR = 350, INTERVALO = 100;
 const CHAVE = "ditado-estrelado-teste";
 const $ = id => document.getElementById(id);
@@ -186,7 +186,7 @@ async function fazerLetra(letra) {
   $("b-pausar").hidden = $("b-pular").hidden = true;
 }
 
-const ler = letra => temMovimento(letra) ? reconhecedor.movimento(camera.janela, camera.aspecto)
+const ler = letra => temMovimento(letra) ? reconhecedor.movimento(camera.janela, camera.rastro, camera.aspecto)
                                         : reconhecedor.parada(camera.pontos, camera.aspecto);
 
 // Cada tentativa e um sinal refeito, e nao a mesma mao que ficou parada. Nao e
@@ -241,6 +241,8 @@ async function tentar(letra, numero) {
       parecidas.set(nome, (parecidas.get(nome) ?? 0) + 1);
       if (r.parecida === letra) menor = Math.min(menor, r.distancia);
     }
+    $("recado").textContent = r.falta && r.parecida === letra
+      ? "A mão está certa. Faça o movimento completo." : "Faça o sinal agora!";
     if (r.letra !== letra) { certoDesde = 0; continue; }
     certoDesde ||= agora;
     if (agora - certoDesde >= SEGURAR && agora - inicio <= LIMITE) { aceita = true; break; }

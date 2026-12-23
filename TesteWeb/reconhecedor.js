@@ -100,6 +100,60 @@ function custoDTW(a, b) {
   return antes[m] / (a.length + m);
 }
 
+// O movimento foi mesmo feito? O banco guarda cada quadro em relacao ao pulso,
+// entao o DTW ve a forma e o giro da mao, mas nao o caminho dela no ar. Regras e
+// limites de MovimentoCompleto no C#, medidos em palmas.
+const TRACO_DO_Z = 0.4, GIRO_DO_H = 0.35, GIRO_DO_J = 0.5, DESLOCAMENTO_MINIMO = 0.5, TREMOR_MINIMO = 0.15;
+const extensao = v => Math.max(...v) - Math.min(...v);
+
+export function movimentoCompleto(letra, rastro, aspecto) {
+  const n = rastro.length;
+  if (n < 6) return false;
+  const palma = Math.max(1e-4, rastro.map(p => Math.hypot((p[27] - p[0]) * aspecto, p[28] - p[1],
+    (p[29] - p[2]) * aspecto)).sort((a, b) => a - b)[n >> 1]);
+  const k = 3 * (letra === "Z" || letra === "Ç" ? 8 : letra === "X" ? 5 : 12);
+  const x = rastro.map(p => p[k] * aspecto / palma), y = rastro.map(p => p[k+1] / palma);
+  const lado = rastro.map(p => (p[15] - p[51]) * aspecto / palma);
+  switch (letra) {
+    case "Z": return desenhouZ(x, y);
+    case "H": return extensao(lado) >= GIRO_DO_H;
+    case "J": return extensao(lado) >= GIRO_DO_J;
+    case "Ç": return viradas(x, TREMOR_MINIMO).length >= 4 || viradas(y, TREMOR_MINIMO).length >= 4;
+    default:  return Math.hypot(extensao(x), extensao(y)) >= DESLOCAMENTO_MINIMO;
+  }
+}
+
+// Pontos em que o valor muda de sentido, contando o inicio e o fim
+function viradas(v, minimo) {
+  const lista = [];
+  let menor = 0, maior = 0, extremo = 0, sentido = 0;
+  for (let i = 1; i < v.length; i++) {
+    if (sentido === 0) {
+      if (v[i] < v[menor]) menor = i;
+      if (v[i] > v[maior]) maior = i;
+      if (v[maior] - v[menor] < minimo) continue;
+      sentido = menor < maior ? 1 : -1;
+      lista.push(Math.min(menor, maior));
+      extremo = i;
+    } else if ((v[i] - v[extremo]) * sentido > 0) extremo = i;
+    else if ((v[extremo] - v[i]) * sentido >= minimo) { lista.push(extremo); sentido = -sentido; extremo = i; }
+  }
+  if (sentido !== 0) lista.push(extremo);
+  return lista;
+}
+
+// Lado, diagonal para baixo e lado de novo
+function desenhouZ(x, y) {
+  const v = viradas(x, TRACO_DO_Z);
+  for (let i = 0; i + 3 < v.length; i++) {
+    const [a, b, c, d] = v.slice(i, i + 4);
+    const cima = Math.abs(x[b] - x[a]), diagonal = Math.abs(x[c] - x[b]), baixo = Math.abs(x[d] - x[c]);
+    if (y[b] - y[c] >= Math.max(0.3, 0.3 * diagonal) && Math.abs(y[b] - y[a]) <= 0.7 * cima &&
+        Math.abs(y[d] - y[c]) <= 0.7 * baixo && baixo >= 0.6 * diagonal) return true;
+  }
+  return false;
+}
+
 const NADA = { letra: null, parecida: null, distancia: Infinity };
 
 export class Reconhecedor {
@@ -129,7 +183,13 @@ export class Reconhecedor {
     return this.#decidir(parecida, melhor.get(parecida), rival, LIMITE_PARADA);
   }
 
-  movimento(janela, aspecto) {
+  // falta: a forma da mao esta certa, mas o movimento ainda nao foi completado
+  movimento(janela, rastro, aspecto) {
+    const r = this.#forma(janela, aspecto);
+    return !r.letra || movimentoCompleto(r.letra, rastro, aspecto) ? r : { ...r, letra: null, falta: true };
+  }
+
+  #forma(janela, aspecto) {
     if (janela.length < 6) return NADA;
     const atual = janela.map(p => normalizar(daCamera(p, aspecto))), menor = new Map();
     for (const { nome, quadros } of this.dinamicas) {

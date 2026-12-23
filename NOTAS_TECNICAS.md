@@ -274,6 +274,20 @@ base pública não foi usada para escolhê-lo.
 | Base pública: acerto / erro | 64,0% / 25,7% | 67,5% / 25,2% |
 | R na base pública | 1 de 153 | 127 de 153 |
 
+### Letras com movimento: conferência do caminho (23/12/2026)
+
+O banco guarda cada quadro em relação ao pulso. Por isso o DTW compara a forma e
+o giro da mão, mas **não o caminho dela no ar**, e aceitava a mão parada na forma
+certa: repetindo o primeiro quadro das 42 amostras, 41 eram aceitas. A tabela
+"Letras com movimento" mede só essa comparação de forma.
+
+Agora a letra só vale se o caminho também for feito (`MovimentoCompleto`), num
+rastro de 3 segundos: no Z, os três traços; no H e no J, o giro da palma; no K,
+no W e no X, um deslocamento de meia palma; no Ç, o tremor. Só o Z confere o
+desenho inteiro. Os limites vieram do banco (H, J) e da figura do jogo (demais), e
+foram conferidos com 928 movimentos simulados: todos os completos aceitos, e dos
+incompletos ou parados passou 1, no Ç. Falta medir com pessoas.
+
 ---
 
 ## 7. Limites do que foi medido

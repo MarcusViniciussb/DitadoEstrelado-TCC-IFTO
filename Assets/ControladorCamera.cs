@@ -67,6 +67,20 @@ public class ControladorCamera : MonoBehaviour
     // Leitura da janela para outras telas (usada pela pratica do modo estudo)
     public List<Vector3[]> JanelaDeMovimento { get { return janelaMovimento; } }
     private List<float>     temposJanela    = new List<float>();
+
+    // Caminho da mao por mais tempo: um Z feito com calma nao cabe na janela
+    const float DURACAO_DO_RASTRO = 3f;
+    private readonly List<Vector3[]> rastroMovimento = new List<Vector3[]>();
+    private readonly List<float>     temposRastro    = new List<float>();
+    public List<Vector3[]> RastroDoMovimento { get { return rastroMovimento; } }
+
+    public void EsquecerMovimento()
+    {
+        janelaMovimento.Clear();
+        temposJanela.Clear();
+        rastroMovimento.Clear();
+        temposRastro.Clear();
+    }
     private float tempoUltimaAmostraJanela     = 0f;
     private float tempoUltimaChecagemMovimento = 0f;
 
@@ -777,8 +791,7 @@ public class ControladorCamera : MonoBehaviour
         {
             // Mão sumiu: limpa a memória de movimento (evita "emendar"
             // dois pedaços de gesto que não têm nada a ver)
-            janelaMovimento.Clear();
-            temposJanela.Clear();
+            EsquecerMovimento();
 
             // Perdeu a mão (rastreador interno): depois de ~15 frames volta à
             // "busca ampla" (recorte grande no centro) para reencontrá-la
@@ -870,14 +883,13 @@ public class ControladorCamera : MonoBehaviour
                 if (Time.time - tempoUltimaChecagemMovimento >= intervaloChecagemMovimento)
                 {
                     tempoUltimaChecagemMovimento = Time.time;
-                    string letraMovimento = reconhecedor.ClassificarSinalDinamico(janelaMovimento);
+                    string letraMovimento = reconhecedor.ClassificarSinalDinamico(janelaMovimento, rastroMovimento);
                     if (letraMovimento == letraEsperada && gerenciador.TentarLetra(letraMovimento))
                     {
                         // (sem aprendizado automático aqui: letra de MOVIMENTO não
                         //  deve virar amostra estática - poluiria o banco de fotos)
                         tempoUltimoReconhecimento = Time.time;
-                        janelaMovimento.Clear();
-                        temposJanela.Clear();
+                        EsquecerMovimento();
                     }
                 }
                 return;
@@ -1178,6 +1190,14 @@ public class ControladorCamera : MonoBehaviour
         {
             temposJanela.RemoveAt(0);
             janelaMovimento.RemoveAt(0);
+        }
+
+        rastroMovimento.Add(janelaMovimento[janelaMovimento.Count - 1]);
+        temposRastro.Add(Time.time);
+        while (temposRastro[0] < Time.time - DURACAO_DO_RASTRO)
+        {
+            temposRastro.RemoveAt(0);
+            rastroMovimento.RemoveAt(0);
         }
     }
 

@@ -10,7 +10,7 @@ const OSSOS  = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10
 
 // Valores de Assets/ControladorCamera.cs
 const PARA_ACHAR = 0.6, PARA_MANTER = 0.45, TOLERANCIA = 250;
-const JANELA = 1400, PASSO_DA_JANELA = 1000 / 15;
+const JANELA = 1400, RASTRO = 3000, PASSO_DA_JANELA = 1000 / 15;
 
 // O detector de palma encolhe a imagem que recebe, e num quadro largo inteiro a
 // mao chegaria la pequena demais. Por isso ele recebe uma JANELA 4:3 do quadro,
@@ -28,6 +28,8 @@ export class Camera {
     this.pontos = null;          // ultima mao lida (63 numeros, Y para cima)
     this.janela = [];            // movimento recente
     this.tempos = [];
+    this.rastro = [];            // caminho da mao: um Z feito com calma nao cabe na janela
+    this.temposRastro = [];
     this.quadros = 0;            // quadros processados desde o inicio
     this.quadrosComMao = 0;
     this.ultimoQuadro = 0;
@@ -73,7 +75,7 @@ export class Camera {
   }
   get aspecto() { return this.tela.width / this.tela.height; }
 
-  esquecerMovimento() { this.janela = []; this.tempos = []; }
+  esquecerMovimento() { this.janela = []; this.tempos = []; this.rastro = []; this.temposRastro = []; }
 
   // Um passo por quadro NOVO da camera
   #laco() {
@@ -165,6 +167,8 @@ export class Camera {
     if (agora - (this.tempos.at(-1) ?? -Infinity) >= PASSO_DA_JANELA) {
       this.janela.push(p); this.tempos.push(agora);
       while (this.tempos[0] < agora - JANELA) { this.tempos.shift(); this.janela.shift(); }
+      this.rastro.push(p); this.temposRastro.push(agora);
+      while (this.temposRastro[0] < agora - RASTRO) { this.temposRastro.shift(); this.rastro.shift(); }
     }
     this.#desenhar(c, r.pontos, w, h);
   }

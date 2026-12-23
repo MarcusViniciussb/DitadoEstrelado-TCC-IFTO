@@ -440,7 +440,7 @@ public class ModoEstudo : MonoBehaviour
 
         string letra = ALFABETO[indiceLetra].ToString();
         string feita = letraAtualDinamica
-            ? reconhecedor.ClassificarSinalDinamico(controlador.JanelaDeMovimento)
+            ? reconhecedor.ClassificarSinalDinamico(controlador.JanelaDeMovimento, controlador.RastroDoMovimento)
             : reconhecedor.ClassificarLetra(controlador.PontosDaMaoAtuais);
 
         if (feita == letra)
@@ -487,6 +487,7 @@ public class ModoEstudo : MonoBehaviour
 
         tempoSinalCerto     = 0f;
         tempoDoProximoAviso = Time.unscaledTime + 1.2f;
+        if (controlador != null) controlador.EsquecerMovimento();  // o proximo comeca do zero
         comemorando = false;
     }
 
@@ -495,6 +496,7 @@ public class ModoEstudo : MonoBehaviour
     void CarregarLetra()
     {
         string letra = ALFABETO[indiceLetra].ToString();
+        if (controlador != null) controlador.EsquecerMovimento();
         letraGrande.text  = letra;
         letraGrande.color = Color.white;
         contador.text     = (indiceLetra + 1) + " de " + ALFABETO.Length;

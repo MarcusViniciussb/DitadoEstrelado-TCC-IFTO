@@ -8,15 +8,15 @@ de ler a letra. No fim gera um CSV com uma linha por
 tentativa. A imagem da câmera não é gravada nem enviada.
 
 - `reconhecedor.js`: o método de `Assets/ReconhecedorLibras.cs`. Conferido contra
-  o C# em 484 casos (400 parados, 84 com movimento), com decisões iguais em todos.
+  o C# em 790 casos (706 parados, 84 com movimento), com decisões iguais em todos.
 - `camera.js`: MediaPipe 0.10.35, a versão usada no jogo, sempre no processador.
   Na placa de vídeo os pontos mudam até 10 pixels.
 - `dados/banco.json`: as 557 amostras de `Assets/MeuAlfabeto.asset` (515 paradas
   e 42 com movimento). Precisa ser refeito se o banco mudar.
 - `sinais/`: a mão 3D do jogo, exportada quadro a quadro.
 
-Diferença para o jogo no computador: a câmera é analisada em 640x480 no quadro
-inteiro, sem a janela que acompanha a mão nem o filtro de rosto.
+Diferença para o jogo no computador: não há filtro de rosto, e a janela que
+acompanha a mão tem um tamanho só (4:3, na altura inteira da imagem).
 
 A câmera só funciona em endereço `https` ou `localhost`, e a primeira abertura
 precisa de internet.

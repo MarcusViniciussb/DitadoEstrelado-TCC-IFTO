@@ -12,9 +12,17 @@ const OSSOS  = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10
 const PARA_ACHAR = 0.6, PARA_MANTER = 0.45, TOLERANCIA = 250;
 const JANELA = 1400, PASSO_DA_JANELA = 1000 / 15;
 
+// O detector de palma encolhe a imagem que recebe, e num quadro largo inteiro a
+// mao chegaria la pequena demais. Por isso ele recebe uma JANELA 4:3 do quadro,
+// que desliza junto com a mao ate as bordas, como no jogo. Celular em pe: o
+// quadro ja e estreito e a janela e ele todo.
 export class Camera {
   constructor(tela) {
     this.tela = tela;
+    this.recorte = document.createElement("canvas");   // o que o MediaPipe ve
+    this.esquerda = null;        // inicio da janela que segue a mao, em pixels
+    this.vez = 0;
+    this.carimbo = 0;
     this.video = Object.assign(document.createElement("video"), { muted: true, playsInline: true });
     this.maoVista = false;
     this.pontos = null;          // ultima mao lida (63 numeros, Y para cima)
@@ -38,7 +46,7 @@ export class Camera {
   async #ligar() {
     this.fluxo = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } }
+      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }
     });
     this.video.srcObject = this.fluxo;
     await this.video.play();
@@ -75,25 +83,75 @@ export class Camera {
     else setTimeout(() => requestAnimationFrame(passo), 20);
   }
 
+  // Le a mao na janela que comeca em x. Devolve { pontos de 0 a 1 no quadro
+  // inteiro, nota } ou null
+  #detectar(x, l, larg, alt) {
+    const c = this.recorte.getContext("2d", { willReadFrequently: true });
+    c.drawImage(this.video, x, 0, l, alt, 0, 0, l, alt);
+    this.carimbo = Math.max(this.carimbo + 1, performance.now());   // sempre crescente
+    const r = this.detector.detectForVideo(this.recorte, this.carimbo);
+    if (!r.landmarks.length) return null;
+    // A profundidade usa a unidade do eixo X, entao acompanha a largura
+    return { nota: r.handedness[0][0].score,
+      pontos: r.landmarks[0].map(m => ({ x: (x + m.x * l) / larg, y: m.y, z: m.z * l / larg })) };
+  }
+
+  #procurar(larg, alt) {
+    const l = Math.min(larg, Math.round(alt * 4 / 3)), sobra = larg - l;
+    if (this.recorte.width !== l || this.recorte.height !== alt) {
+      this.recorte.width = l; this.recorte.height = alt; this.esquerda = null;
+    }
+    let achado = null;
+    if (this.esquerda !== null) {
+      this.#deslizar(l, sobra);
+      // Se falhar, a segunda leitura procura a mao do zero no mesmo lugar
+      achado = this.#detectar(this.esquerda, l, larg, alt) ?? this.#detectar(this.esquerda, l, larg, alt);
+    }
+    if (!achado) {
+      // Uma area por quadro: centro, esquerda, centro, direita
+      const meio = Math.round(sobra / 2), x = [meio, 0, meio, sobra][this.vez++ % 4];
+      achado = this.#detectar(x, l, larg, alt);
+      // A primeira leitura parte so da palma e sai grosseira; a segunda ja
+      // parte dos 21 pontos
+      if (achado) achado = this.#detectar(x, l, larg, alt) ?? achado;
+      this.esquerda = achado ? x : null;
+      this.centro = null;
+    }
+    if (achado) {
+      const xs = achado.pontos.map(p => p.x * larg), ys = achado.pontos.map(p => p.y * alt);
+      const menor = Math.min(...xs), maior = Math.max(...xs), centro = (menor + maior) / 2;
+      this.velocidade = this.centro === null ? 0 : centro - this.centro;
+      this.centro = centro;
+      this.tamanho = Math.max(maior - menor, Math.max(...ys) - Math.min(...ys));
+    }
+    return achado;
+  }
+
+  // Leva a janela atras da mao sem saltos: o MediaPipe guarda onde a mao estava
+  // DENTRO da imagem. Mesma conta de _deslizar em rastreador_maos.py.
+  #deslizar(l, sobra) {
+    const falta = this.centro + this.velocidade - (this.esquerda + l / 2);
+    if (Math.abs(falta) < Math.max(l / 2 - 0.8 * this.tamanho, 0.1 * l)) return;
+    const passo = 0.2 * this.tamanho;
+    const anda = this.velocidade + Math.max(-passo, Math.min(passo, falta - this.velocidade));
+    this.esquerda = Math.round(Math.max(0, Math.min(sobra, this.esquerda + anda)));
+  }
+
   #processar() {
     const v = this.video, tela = this.tela, agora = performance.now();
-    // Quadro mais largo que 4:3 perde as laterais: o detector de palma encolhe
-    // a imagem, e a mao chegaria la pequena demais
-    const larg = Math.min(v.videoWidth, Math.round(v.videoHeight * 4 / 3)), alt = v.videoHeight;
-    const escala = Math.min(1, 640 / Math.max(larg, alt));
-    const w = Math.round(larg * escala), h = Math.round(alt * escala);
+    const w = v.videoWidth, h = v.videoHeight;
     if (tela.width !== w || tela.height !== h) { tela.width = w; tela.height = h; }
-    const c = tela.getContext("2d", { willReadFrequently: true });
-    c.drawImage(v, (v.videoWidth - larg) / 2, 0, larg, alt, 0, 0, w, h);
+    const c = tela.getContext("2d");
+    c.drawImage(v, 0, 0, w, h);
 
-    const r = this.detector.detectForVideo(tela, agora);
+    const r = this.#procurar(w, h);
     this.instantes.push(agora);
     if (this.instantes.length > 30) this.instantes.shift();
     this.quadros++;
     this.ultimoQuadro = agora;
-    if (this.quadros % 30 === 1) this.#medirLuz(c, w, h);
+    if (this.quadros % 30 === 1) this.#medirLuz();
 
-    const nota = r.landmarks.length ? r.handedness[0][0].score : 0;
+    const nota = r ? r.nota : 0;
     const vista = nota >= (this.maoVista ? PARA_MANTER : PARA_ACHAR);
     if (vista) this.vistaEm = agora;
     else if (this.maoVista && agora - this.vistaEm < TOLERANCIA) return;  // falha passageira
@@ -102,27 +160,29 @@ export class Camera {
 
     this.quadrosComMao++;
     const p = new Float64Array(63);
-    r.landmarks[0].forEach((m, i) => { p[3*i] = m.x; p[3*i+1] = 1 - m.y; p[3*i+2] = m.z; });
+    r.pontos.forEach((m, i) => { p[3*i] = m.x; p[3*i+1] = 1 - m.y; p[3*i+2] = m.z; });
     this.pontos = p;
     if (agora - (this.tempos.at(-1) ?? -Infinity) >= PASSO_DA_JANELA) {
       this.janela.push(p); this.tempos.push(agora);
       while (this.tempos[0] < agora - JANELA) { this.tempos.shift(); this.janela.shift(); }
     }
-    this.#desenhar(c, r.landmarks[0], w, h);
+    this.#desenhar(c, r.pontos, w, h);
   }
 
-  #medirLuz(c, w, h) {
-    const d = c.getImageData(0, 0, w, h).data;
+  #medirLuz() {
+    const { width, height } = this.recorte;
+    const d = this.recorte.getContext("2d").getImageData(0, 0, width, height).data;
     let soma = 0, n = 0;
     for (let i = 0; i < d.length; i += 4 * 97) { soma += (d[i] + d[i+1] + d[i+2]) / 3; n++; }
     this.luz = soma / n;
   }
 
   #desenhar(c, m, w, h) {
-    c.lineWidth = Math.max(2, w / 210); c.strokeStyle = "#22d3c5"; c.fillStyle = "#fff";
+    const t = Math.max(w * 0.75, h * 0.75);
+    c.lineWidth = Math.max(2, t / 210); c.strokeStyle = "#22d3c5"; c.fillStyle = "#fff";
     c.beginPath();
     for (const [a, b] of OSSOS) { c.moveTo(m[a].x * w, m[a].y * h); c.lineTo(m[b].x * w, m[b].y * h); }
     c.stroke();
-    for (const q of m) { c.beginPath(); c.arc(q.x * w, q.y * h, w / 180, 0, 7); c.fill(); }
+    for (const q of m) { c.beginPath(); c.arc(q.x * w, q.y * h, t / 180, 0, 7); c.fill(); }
   }
 }

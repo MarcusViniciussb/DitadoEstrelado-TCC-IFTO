@@ -257,6 +257,23 @@ Os pares críticos são U/R, F/T e Y/I, todos distinções de contato entre dedo
 C/O e M/N, ao contrário da impressão comum, estão entre os pares mais bem
 separados.
 
+### Dedos cruzados: R, U e V (23/12/2026)
+
+As tabelas acima são **anteriores** a esta regra. A mão do R é quase igual à do U
+e à do V, e o cruzamento do indicador com o médio se perdia entre as outras
+medidas: um R bem feito empatava com U e V e era recusado. Agora, quando os dois
+dedos estão esticados e cruzados, U e V saem da disputa. O limite, 3% da largura
+da palma, é o meio do caminho entre as medianas do R e do U no banco do jogo; a
+base pública não foi usada para escolhê-lo.
+
+| Medida | Antes | Com a regra |
+|---|---|---|
+| Deixa-uma-de-fora, mão em pé: acerto / erro | 95,9% / 1,4% | 96,3% / 1,4% |
+| R no deixa-uma-de-fora | 26 de 30 | 29 de 30 |
+| U no deixa-uma-de-fora | 18 de 22 | 17 de 22 |
+| Base pública: acerto / erro | 64,0% / 25,7% | 67,5% / 25,2% |
+| R na base pública | 1 de 153 | 127 de 153 |
+
 ---
 
 ## 7. Limites do que foi medido

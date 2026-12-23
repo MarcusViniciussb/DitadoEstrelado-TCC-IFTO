@@ -1,7 +1,7 @@
 // Conducao do teste com usuario: 27 letras, 5 tentativas de ate 10 segundos.
 import { Reconhecedor, LETRAS, temMovimento } from "./reconhecedor.js";
 
-const VERSAO = "web-1.1";
+const VERSAO = "web-1.2";
 const TENTATIVAS = 5, LIMITE = 10000, SEGURAR = 350, INTERVALO = 100;
 const CHAVE = "ditado-estrelado-teste";
 const $ = id => document.getElementById(id);
@@ -113,7 +113,7 @@ async function conferirCamera() {
   const v = camera.video;
   teste.aparelho = {
     navegador: navigator.userAgent, camera: v.videoWidth + "x" + v.videoHeight,
-    analisado: camera.tela.width + "x" + camera.tela.height
+    analisado: camera.recorte.width + "x" + camera.recorte.height
   };
   salvar();
 }
@@ -165,7 +165,7 @@ async function fazerLetra(letra) {
     const numero = daLetra() + 1;
     const r = await tentar(letra, numero);
     if (!r) break;
-    teste.tentativas.push({ letra, numero, ...r });
+    teste.tentativas.push({ letra, numero, versao: VERSAO, ...r });
     salvar();
     marcar(letra);
     $("recado").textContent = r.aceita ? "Reconhecida!" : "Não reconhecida desta vez.";
@@ -178,7 +178,7 @@ async function fazerLetra(letra) {
 
   if (interromper === "pular") {
     while (daLetra() < TENTATIVAS)
-      teste.tentativas.push({ letra, numero: daLetra() + 1, aceita: false, situacao: "pulada" });
+      teste.tentativas.push({ letra, numero: daLetra() + 1, versao: VERSAO, aceita: false, situacao: "pulada" });
   } else if (interromper) teste.interrupcoes++;
   salvar();
   marcar(letra);
@@ -273,7 +273,7 @@ function arquivo() {
     "navegador", "camera", "quadro_analisado", "letra", "tipo", "tentativa", "aceita", "situacao",
     "tempo_s", "mao_vista_pct", "fps", "letra_mais_lida", "letra_mais_lida_pct", "menor_distancia"];
   const p = teste.perfil, a = teste.aparelho ?? {};
-  const linhas = teste.tentativas.map(t => [teste.versao, p.nome, p.idade, p.mao, p.libras, teste.inicio, teste.fim,
+  const linhas = teste.tentativas.map(t => [t.versao ?? teste.versao, p.nome, p.idade, p.mao, p.libras, teste.inicio, teste.fim,
     teste.interrupcoes, a.navegador, a.camera, a.analisado, t.letra, temMovimento(t.letra) ? "movimento" : "parada",
     t.numero, t.aceita ? "sim" : "nao", t.situacao, t.tempo, t.maoVista, t.fps, t.maisLida, t.maisLidaPct, t.menorDistancia]);
   // Texto que comeca com = + - @ seria executado como formula na planilha

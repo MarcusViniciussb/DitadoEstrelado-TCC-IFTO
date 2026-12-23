@@ -133,6 +133,25 @@ public class ReconhecedorLibras : MonoBehaviour
         return contatos;
     }
 
+    // Indicador e medio cruzados: so o R faz isso. A mao inteira do R, do U e do
+    // V e quase igual, e o cruzamento sumia no meio das outras medidas. Vale
+    // quando os dois dedos estao esticados, os outros dois dobrados, e a ponta do
+    // indicador passou para o lado do minimo em relacao a do medio, em mais de 3%
+    // da largura da palma, o meio do caminho entre o R e o U do banco.
+    // Recebe as posicoes ja normalizadas.
+    const float CRUZAMENTO_MINIMO = 0.03f;
+
+    static bool DedosCruzados(Vector3[] p)
+    {
+        if (p[8].magnitude  <= p[6].magnitude  || p[12].magnitude <= p[10].magnitude ||
+            p[16].magnitude >= 1.05f * p[14].magnitude ||
+            p[20].magnitude >= 1.05f * p[18].magnitude) return false;
+
+        Vector2 palma  = p[5] - p[17];      // do minimo para o indicador
+        Vector2 pontas = p[8] - p[12];
+        return Vector2.Dot(pontas, palma) < -CRUZAMENTO_MINIMO * palma.sqrMagnitude;
+    }
+
     // Extrai todos os ângulos (em radianos) de uma mão
     static float[] ExtrairAngulos(Vector3[] p)
     {
@@ -381,12 +400,14 @@ public class ReconhecedorLibras : MonoBehaviour
         Vector3[] atualPos = NormalizarEscala(EndireitarPalma(rel));
         float[]   atualAng = ExtrairAngulos(corrigidos);
         float[]   atualCon = ExtrairContatos(atualPos);
+        bool      cruzados = DedosCruzados(atualPos);
 
         // Distância da mão atual até TODAS as amostras gravadas
         var candidatos = new List<KeyValuePair<float, string>>();
         var amostra = new Vector3[21];
         foreach (var padrao in bancoDeDados.letrasGravadas)
         {
+            if (cruzados && (padrao.nome == "U" || padrao.nome == "V")) continue;
             for (int i = 0; i < 21; i++) amostra[i] = DoBanco(padrao.pontosNormalizados[i]);
             Vector3[] padraoPos = NormalizarEscala(EndireitarPalma(amostra));
             float[]   padraoAng = ExtrairAngulos(amostra);
@@ -395,6 +416,7 @@ public class ReconhecedorLibras : MonoBehaviour
                                         padraoPos, padraoAng, padraoCon);
             candidatos.Add(new KeyValuePair<float, string>(dist, padrao.nome));
         }
+        if (candidatos.Count == 0) return "Nenhuma";
         candidatos.Sort((a, b) => a.Key.CompareTo(b.Key));
 
         // Votação kNN com peso: cada uma das K amostras mais próximas vota com

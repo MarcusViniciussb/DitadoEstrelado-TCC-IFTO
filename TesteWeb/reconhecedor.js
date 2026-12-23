@@ -9,7 +9,7 @@
 const K = 5, PESO_ANGULOS = 0.25, PESO_CONTATOS = 0.5;
 const GIRO_MAXIMO = 40 * Math.PI / 180;
 const LIMITE_PARADA = 12, LIMITE_MOVIMENTO = 9, VANTAGEM = 0.95;
-const ASPECTO_DO_BANCO = 4 / 3;
+const ASPECTO_DO_BANCO = 4 / 3, CRUZAMENTO_MINIMO = 0.03;
 
 export const LETRAS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZÇ"];
 const COM_MOVIMENTO = new Set([..."HJKWXZÇ"]);
@@ -70,6 +70,16 @@ function caracteristicas(p) {
   };
 }
 
+// Indicador e medio cruzados, o que so o R faz: com cruzamento, U e V saem da
+// disputa. Ver DedosCruzados no C#.
+function dedosCruzados(p) {
+  const longe = i => Math.hypot(p[3*i], p[3*i+1], p[3*i+2]);
+  if (longe(8) <= longe(6) || longe(12) <= longe(10) ||
+      longe(16) >= 1.05 * longe(14) || longe(20) >= 1.05 * longe(18)) return false;
+  const px = p[15] - p[51], py = p[16] - p[52];       // palma: do minimo para o indicador
+  return (p[24] - p[36]) * px + (p[25] - p[37]) * py < -CRUZAMENTO_MINIMO * (px * px + py * py);
+}
+
 function entreMaos(a, b) {
   let d = 0;
   for (let i = 0; i < 21; i++) d += distancia(a, i, b, i);
@@ -101,7 +111,8 @@ export class Reconhecedor {
   // Devolve { letra: aceita ou null, parecida: a mais proxima, distancia }
   parada(pontos, aspecto) {
     const m = caracteristicas(daCamera(pontos, aspecto));
-    const lista = this.paradas.map(b => {
+    const cruzados = dedosCruzados(m.pos);
+    const lista = this.paradas.filter(b => !cruzados || (b.nome !== "U" && b.nome !== "V")).map(b => {
       let ang = 0, con = 0;
       for (let i = 0; i < m.ang.length; i++) ang += Math.abs(m.ang[i] - b.ang[i]);
       for (let i = 0; i < m.con.length; i++) con += Math.abs(m.con[i] - b.con[i]);

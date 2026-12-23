@@ -1,7 +1,7 @@
 // Conducao do teste com usuario: 27 letras, 5 tentativas de ate 10 segundos.
 import { Reconhecedor, LETRAS, temMovimento } from "./reconhecedor.js";
 
-const VERSAO = "web-1.3";
+const VERSAO = "web-1.4";
 const TENTATIVAS = 5, LIMITE = 10000, SEGURAR = 350, INTERVALO = 100;
 const CHAVE = "ditado-estrelado-teste";
 const $ = id => document.getElementById(id);
@@ -186,7 +186,7 @@ async function fazerLetra(letra) {
   $("b-pausar").hidden = $("b-pular").hidden = true;
 }
 
-const ler = letra => temMovimento(letra) ? reconhecedor.movimento(camera.janela, camera.rastro, camera.aspecto)
+const ler = letra => temMovimento(letra) ? reconhecedor.movimento(camera.janela, camera.rastro, camera.aspecto, letra)
                                         : reconhecedor.parada(camera.pontos, camera.aspecto);
 
 // Cada tentativa e um sinal refeito, e nao a mesma mao que ficou parada. Nao e

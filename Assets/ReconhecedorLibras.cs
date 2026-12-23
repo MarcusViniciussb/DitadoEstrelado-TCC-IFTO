@@ -487,17 +487,24 @@ public class ReconhecedorLibras : MonoBehaviour
     // aceitava a mao parada na forma certa. Aqui se confere o caminho, medido em
     // palmas (do pulso a base do medio) no rastro dos ultimos segundos.
     //
-    //   Z        a ponta do indicador faz os tres tracos: lado, diagonal para
-    //            baixo e lado de novo. Vale o Z legivel para quem faz ou para
-    //            quem ve
+    //   Z        a mao faz os tres tracos: lado, diagonal para baixo e lado de
+    //            novo. Vale o Z legivel para quem faz ou para quem ve. Medido no
+    //            no do indicador: com a mao rapida, o rastreador dobra o dedo
+    //            por engano e a ponta sai do caminho
     //   H, J     a palma gira
     //   K, W, X  a mao se desloca, em qualquer direcao
     //   Ç        a mao treme: vai, volta e vai de novo
-    const float TRACO_DO_Z = 0.4f, GIRO_DO_H = 0.35f, GIRO_DO_J = 0.5f;
+    const float TRACO_DO_Z = 0.3f, GIRO_DO_H = 0.35f, GIRO_DO_J = 0.5f;
     const float DESLOCAMENTO_MINIMO = 0.5f, TREMOR_MINIMO = 0.15f;
+
+    // So o Z usa o rastro inteiro; as outras, os ultimos 3 segundos (a 15 por segundo)
+    const int QUADROS_DAS_OUTRAS = 45;
 
     public bool MovimentoCompleto(string letra, List<Vector3[]> rastro)
     {
+        if (letra != "Z" && rastro != null && rastro.Count > QUADROS_DAS_OUTRAS)
+            rastro = rastro.GetRange(rastro.Count - QUADROS_DAS_OUTRAS, QUADROS_DAS_OUTRAS);
+
         int n = (rastro != null) ? rastro.Count : 0;
         if (n < 6) return false;
 
@@ -512,7 +519,7 @@ public class ReconhecedorLibras : MonoBehaviour
         System.Array.Sort(palmas);
         float palma = Mathf.Max(palmas[n / 2], 0.0001f);
 
-        int ponto = (letra == "Z" || letra == "Ç") ? 8 : (letra == "X") ? 5 : 12;
+        int ponto = (letra == "Ç") ? 8 : (letra == "Z" || letra == "X") ? 5 : 12;
         float[] x = new float[n], y = new float[n], lado = new float[n];
         for (int i = 0; i < n; i++)
         {
@@ -573,7 +580,7 @@ public class ReconhecedorLibras : MonoBehaviour
             int a = v[i], b = v[i + 1], c = v[i + 2], d = v[i + 3];
             float cima = Mathf.Abs(x[b] - x[a]), diagonal = Mathf.Abs(x[c] - x[b]),
                   baixo = Mathf.Abs(x[d] - x[c]);
-            if (y[b] - y[c] >= Mathf.Max(0.3f, 0.3f * diagonal) &&   // a diagonal desce
+            if (y[b] - y[c] >= Mathf.Max(0.2f, 0.3f * diagonal) &&   // a diagonal desce
                 Mathf.Abs(y[b] - y[a]) <= 0.7f * cima &&             // os outros sao deitados
                 Mathf.Abs(y[d] - y[c]) <= 0.7f * baixo &&
                 baixo >= 0.6f * diagonal) return true;               // e o ultimo chegou ao fim
@@ -583,9 +590,19 @@ public class ReconhecedorLibras : MonoBehaviour
 
     // Compara a janela de movimento atual com os movimentos gravados.
     // Retorna a letra vencedora ou "Desconhecido".
-    public string ClassificarSinalDinamico(List<Vector3[]> janelaAbsoluta, List<Vector3[]> rastro)
+    public string ClassificarSinalDinamico(List<Vector3[]> janelaAbsoluta, List<Vector3[]> rastro,
+                                           string esperada)
     {
         string letra = FormaDoSinalDinamico(janelaAbsoluta);
+
+        // Z desenhado por inteiro, mas com a forma mal lida no fim: vale a forma
+        // vista em outro trecho do mesmo desenho
+        if (esperada == "Z" && letra != "Z" && MovimentoCompleto("Z", rastro))
+        {
+            const int TRECHO = 21;      // 1,4 s
+            for (int i = 0; i + TRECHO <= rastro.Count; i += TRECHO / 2)
+                if (FormaDoSinalDinamico(rastro.GetRange(i, TRECHO)) == "Z") return "Z";
+        }
         return letra == "Desconhecido" || MovimentoCompleto(letra, rastro) ? letra : "Desconhecido";
     }
 

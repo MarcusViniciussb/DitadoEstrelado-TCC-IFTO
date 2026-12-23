@@ -281,12 +281,20 @@ o giro da mão, mas **não o caminho dela no ar**, e aceitava a mão parada na f
 certa: repetindo o primeiro quadro das 42 amostras, 41 eram aceitas. A tabela
 "Letras com movimento" mede só essa comparação de forma.
 
-Agora a letra só vale se o caminho também for feito (`MovimentoCompleto`), num
-rastro de 3 segundos: no Z, os três traços; no H e no J, o giro da palma; no K,
-no W e no X, um deslocamento de meia palma; no Ç, o tremor. Só o Z confere o
-desenho inteiro. Os limites vieram do banco (H, J) e da figura do jogo (demais), e
-foram conferidos com 928 movimentos simulados: todos os completos aceitos, e dos
-incompletos ou parados passou 1, no Ç. Falta medir com pessoas.
+Agora a letra só vale se o caminho também for feito (`MovimentoCompleto`): no Z, os
+três traços; no H e no J, o giro da palma; no K, no W e no X, um deslocamento de
+meia palma; no Ç, o tremor. Só o Z confere o desenho inteiro. Os limites vieram do
+banco (H, J) e da figura do jogo (demais).
+
+Mão rápida com pouca luz borra a imagem, e o rastreador falha de duas formas: perde
+a mão por instantes e dobra o indicador por engano. Por isso o Z é medido no nó do
+indicador, e não na ponta; o caminho dura 5 segundos (3 nas outras letras) e só é
+esquecido depois de 1 segundo sem a mão.
+
+Conferência com movimentos **simulados**, 1.168 ao todo, iguais no jogo e no
+navegador: dos completos passaram 451 de 456, e dos incompletos ou parados, 1 de
+712. Em vídeo borrado a 15 quadros por segundo, 11 de 12 Zs foram aceitos (5 de 12
+antes desses cuidados). Falta medir com pessoas.
 
 ---
 

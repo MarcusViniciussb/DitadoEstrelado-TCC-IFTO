@@ -69,7 +69,9 @@ public class ControladorCamera : MonoBehaviour
     private List<float>     temposJanela    = new List<float>();
 
     // Caminho da mao por mais tempo: um Z feito com calma nao cabe na janela
-    const float DURACAO_DO_RASTRO = 3f;
+    const float DURACAO_DO_RASTRO = 5f;
+    // Mao rapida borra a imagem e some por instantes no meio do sinal
+    const float ESQUECER_MOVIMENTO_APOS = 1f;
     private readonly List<Vector3[]> rastroMovimento = new List<Vector3[]>();
     private readonly List<float>     temposRastro    = new List<float>();
     public List<Vector3[]> RastroDoMovimento { get { return rastroMovimento; } }
@@ -791,7 +793,7 @@ public class ControladorCamera : MonoBehaviour
         {
             // Mão sumiu: limpa a memória de movimento (evita "emendar"
             // dois pedaços de gesto que não têm nada a ver)
-            EsquecerMovimento();
+            if (Time.time - tempoMaoVista > ESQUECER_MOVIMENTO_APOS) EsquecerMovimento();
 
             // Perdeu a mão (rastreador interno): depois de ~15 frames volta à
             // "busca ampla" (recorte grande no centro) para reencontrá-la
@@ -883,7 +885,7 @@ public class ControladorCamera : MonoBehaviour
                 if (Time.time - tempoUltimaChecagemMovimento >= intervaloChecagemMovimento)
                 {
                     tempoUltimaChecagemMovimento = Time.time;
-                    string letraMovimento = reconhecedor.ClassificarSinalDinamico(janelaMovimento, rastroMovimento);
+                    string letraMovimento = reconhecedor.ClassificarSinalDinamico(janelaMovimento, rastroMovimento, letraEsperada);
                     if (letraMovimento == letraEsperada && gerenciador.TentarLetra(letraMovimento))
                     {
                         // (sem aprendizado automático aqui: letra de MOVIMENTO não

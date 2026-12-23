@@ -440,7 +440,7 @@ public class ModoEstudo : MonoBehaviour
 
         string letra = ALFABETO[indiceLetra].ToString();
         string feita = letraAtualDinamica
-            ? reconhecedor.ClassificarSinalDinamico(controlador.JanelaDeMovimento, controlador.RastroDoMovimento)
+            ? reconhecedor.ClassificarSinalDinamico(controlador.JanelaDeMovimento, controlador.RastroDoMovimento, letra)
             : reconhecedor.ClassificarLetra(controlador.PontosDaMaoAtuais);
 
         if (feita == letra)

@@ -102,16 +102,18 @@ function custoDTW(a, b) {
 
 // O movimento foi mesmo feito? O banco guarda cada quadro em relacao ao pulso,
 // entao o DTW ve a forma e o giro da mao, mas nao o caminho dela no ar. Regras e
-// limites de MovimentoCompleto no C#, medidos em palmas.
-const TRACO_DO_Z = 0.4, GIRO_DO_H = 0.35, GIRO_DO_J = 0.5, DESLOCAMENTO_MINIMO = 0.5, TREMOR_MINIMO = 0.15;
+// limites de MovimentoCompleto no C#, medidos em palmas. O Z usa o no do
+// indicador: com a mao rapida, o rastreador dobra o dedo por engano.
+const TRACO_DO_Z = 0.3, QUADROS_DAS_OUTRAS = 45, TRECHO = 21, GIRO_DO_H = 0.35, GIRO_DO_J = 0.5, DESLOCAMENTO_MINIMO = 0.5, TREMOR_MINIMO = 0.15;
 const extensao = v => Math.max(...v) - Math.min(...v);
 
 export function movimentoCompleto(letra, rastro, aspecto) {
+  if (letra !== "Z") rastro = rastro.slice(-QUADROS_DAS_OUTRAS);
   const n = rastro.length;
   if (n < 6) return false;
   const palma = Math.max(1e-4, rastro.map(p => Math.hypot((p[27] - p[0]) * aspecto, p[28] - p[1],
     (p[29] - p[2]) * aspecto)).sort((a, b) => a - b)[n >> 1]);
-  const k = 3 * (letra === "Z" || letra === "Ç" ? 8 : letra === "X" ? 5 : 12);
+  const k = 3 * (letra === "Ç" ? 8 : letra === "Z" || letra === "X" ? 5 : 12);
   const x = rastro.map(p => p[k] * aspecto / palma), y = rastro.map(p => p[k+1] / palma);
   const lado = rastro.map(p => (p[15] - p[51]) * aspecto / palma);
   switch (letra) {
@@ -148,7 +150,7 @@ function desenhouZ(x, y) {
   for (let i = 0; i + 3 < v.length; i++) {
     const [a, b, c, d] = v.slice(i, i + 4);
     const cima = Math.abs(x[b] - x[a]), diagonal = Math.abs(x[c] - x[b]), baixo = Math.abs(x[d] - x[c]);
-    if (y[b] - y[c] >= Math.max(0.3, 0.3 * diagonal) && Math.abs(y[b] - y[a]) <= 0.7 * cima &&
+    if (y[b] - y[c] >= Math.max(0.2, 0.3 * diagonal) && Math.abs(y[b] - y[a]) <= 0.7 * cima &&
         Math.abs(y[d] - y[c]) <= 0.7 * baixo && baixo >= 0.6 * diagonal) return true;
   }
   return false;
@@ -184,8 +186,15 @@ export class Reconhecedor {
   }
 
   // falta: a forma da mao esta certa, mas o movimento ainda nao foi completado
-  movimento(janela, rastro, aspecto) {
+  movimento(janela, rastro, aspecto, esperada) {
     const r = this.#forma(janela, aspecto);
+    // Z desenhado por inteiro, mas com a forma mal lida no fim: vale a forma
+    // vista em outro trecho do mesmo desenho
+    if (esperada === "Z" && r.letra !== "Z" && movimentoCompleto("Z", rastro, aspecto))
+      for (let i = 0; i + TRECHO <= rastro.length; i += TRECHO >> 1) {
+        const t = this.#forma(rastro.slice(i, i + TRECHO), aspecto);
+        if (t.letra === "Z") return t;
+      }
     return !r.letra || movimentoCompleto(r.letra, rastro, aspecto) ? r : { ...r, letra: null, falta: true };
   }
 

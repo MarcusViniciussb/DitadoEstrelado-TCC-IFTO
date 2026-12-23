@@ -10,7 +10,7 @@ const OSSOS  = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10
 
 // Valores de Assets/ControladorCamera.cs
 const PARA_ACHAR = 0.6, PARA_MANTER = 0.45, TOLERANCIA = 250;
-const JANELA = 1400, RASTRO = 3000, PASSO_DA_JANELA = 1000 / 15;
+const JANELA = 1400, RASTRO = 5000, ESQUECER_APOS = 1000, PASSO_DA_JANELA = 1000 / 15;
 
 // O detector de palma encolhe a imagem que recebe, e num quadro largo inteiro a
 // mao chegaria la pequena demais. Por isso ele recebe uma JANELA 4:3 do quadro,
@@ -158,7 +158,12 @@ export class Camera {
     if (vista) this.vistaEm = agora;
     else if (this.maoVista && agora - this.vistaEm < TOLERANCIA) return;  // falha passageira
     this.maoVista = vista;
-    if (!vista) { this.pontos = null; this.esquecerMovimento(); return; }
+    if (!vista) {
+      this.pontos = null;
+      // Mao rapida borra a imagem e some por instantes no meio do sinal
+      if (!(agora - this.vistaEm <= ESQUECER_APOS)) this.esquecerMovimento();
+      return;
+    }
 
     this.quadrosComMao++;
     const p = new Float64Array(63);

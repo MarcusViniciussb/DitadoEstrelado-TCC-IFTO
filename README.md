@@ -20,6 +20,10 @@ repositorio. No Windows, extraia o .zip inteiro e abra DitadoEstrelado.exe.
 Para a melhor precisao, instale o Python 3 com mediapipe e opencv-python
 (comando abaixo); sem eles o jogo usa o rastreador interno.
 
+O jogo completo nao tem versao web. No navegador, sem instalar nada, da para
+experimentar o reconhecimento dos 27 sinais na pagina do teste:
+https://marcusviniciussb.github.io/ditado-estrelado-teste/
+
 ## Como executar o projeto no Unity
 
 Requisitos:

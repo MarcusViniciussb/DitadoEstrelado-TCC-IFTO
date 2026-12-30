@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ditado Estrelado</title>
+<meta name="description" content="Jogo educativo de soletração em LIBRAS com reconhecimento dos sinais pela câmera.">
+<meta name="theme-color" content="#141b45">
+<link rel="icon" href="ui/icone.webp">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body class="no-menu">
+<canvas id="camera" aria-hidden="true"></canvas>
+<div id="clarao" aria-hidden="true"></div>
+
+<header id="hud" hidden>
+  <div class="ficha"><span>PONTOS <b id="pontos">0</b></span><span id="vidas" role="img" aria-label="3 vidas"></span></div>
+  <div id="tempo" role="timer" aria-label="Segundos restantes"><b></b></div>
+  <div class="ficha direita"><span id="nome-fase"></span><button id="b-menu">MENU</button></div>
+</header>
+
+<main>
+  <section id="tela-menu" class="tela">
+    <h1><span>DITADO</span> <span>ESTRELADO</span></h1>
+    <p class="sub">Aprenda o alfabeto em LIBRAS</p>
+    <p id="recorde" hidden></p>
+    <div class="lista">
+      <button id="b-continuar" class="continuar" hidden>CONTINUAR</button>
+      <button id="b-jogar" class="jogar">JOGAR</button>
+      <button id="b-aprender" class="aprender">APRENDA OS SINAIS</button>
+      <button id="b-opcoes" class="opcoes">OPÇÕES</button>
+    </div>
+    <p id="dica">O jogo usa a câmera para reconhecer os sinais da mão direita. A imagem é analisada no seu aparelho: não é gravada nem enviada.</p>
+    <details>
+      <summary>Sobre o jogo</summary>
+      <p>Autor: Marcus Vinicius Souza Batista Strabello. Trabalho de Conclusão de Curso da Especialização em Desenvolvimento de Sistemas Computacionais (IFTO, Campus Araguatins), com orientação do Prof. Me. Rogério Pereira de Sousa, e projeto da disciplina de Visão Computacional do Mestrado em Computação Aplicada (PPGCA/IFMA, Campus São Luís Monte Castelo), com coordenação do Prof. Dr. Daniel Lima Gomes Junior.</p>
+      <p>Modelos 3D: Quaternius, Kay Lousberg e Rem Storms. <a href="https://github.com/MarcusViniciussb/DitadoEstrelado-TCC-IFTO">Código e versões para Windows e Android</a></p>
+    </details>
+  </section>
+
+  <section id="tela-opcoes" class="tela" hidden>
+    <h2>OPÇÕES</h2>
+    <div class="lista">
+      <button id="o-pressao" class="opcoes"></button>
+      <button id="o-espelho" class="opcoes"></button>
+      <button id="o-musica" class="opcoes"></button>
+      <button id="b-fechar" class="jogar">FECHAR</button>
+    </div>
+  </section>
+
+  <section id="tela-jogo" hidden>
+    <div class="cartao">
+      <img id="objeto" alt="">
+      <div class="palavra">
+        <p id="titulo-palavra"></p>
+        <p id="letras"></p>
+        <div class="sinal"><span id="lida"></span><i><b id="progresso"></b></i></div>
+      </div>
+    </div>
+    <p id="aviso" role="status"></p>
+    <div class="acoes">
+      <button id="b-letra" class="aprender">PULAR LETRA <small>−5</small></button>
+      <button id="b-palavra" class="jogar">PULAR PALAVRA <small>−10</small></button>
+    </div>
+  </section>
+
+  <section id="tela-estudo" hidden>
+    <div class="painel">
+      <button id="b-antes" class="seta" aria-label="Letra anterior">◀</button>
+      <div class="modelo"><p><b id="e-letra"></b><small id="e-tipo"></small></p><img id="e-sinal" alt=""><small id="e-conta"></small></div>
+      <button id="b-depois" class="seta" aria-label="Próxima letra">▶</button>
+    </div>
+    <p id="e-aviso" role="status"></p>
+    <button id="b-voltar" class="sair">VOLTAR AO MENU</button>
+  </section>
+
+  <section id="tela-fim" class="tela" hidden>
+    <h2 id="f-titulo"></h2>
+    <p id="f-texto" class="sub"></p>
+    <div class="lista">
+      <button id="b-denovo" class="jogar">JOGAR DE NOVO</button>
+      <button id="b-inicio" class="opcoes">MENU</button>
+    </div>
+  </section>
+</main>
+
+<div id="dedo" hidden aria-hidden="true"></div>
+<div id="confetes" aria-hidden="true"></div>
+<script type="module" src="jogo.js"></script>
+<noscript>Ative o JavaScript para jogar.</noscript>
+</body>
+</html>

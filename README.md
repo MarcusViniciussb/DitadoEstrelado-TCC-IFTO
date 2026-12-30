@@ -20,9 +20,9 @@ repositorio. No Windows, extraia o .zip inteiro e abra DitadoEstrelado.exe.
 Para a melhor precisao, instale o Python 3 com mediapipe e opencv-python
 (comando abaixo); sem eles o jogo usa o rastreador interno.
 
-O jogo completo nao tem versao web. No navegador, sem instalar nada, da para
-experimentar o reconhecimento dos 27 sinais na pagina do teste:
-https://marcusviniciussb.github.io/ditado-estrelado-teste/
+Tambem da para jogar no navegador, no computador ou no celular, sem instalar
+nada. A imagem da camera e analisada no proprio aparelho e nao e enviada:
+https://marcusviniciussb.github.io/DitadoEstrelado-TCC-IFTO/JogoWeb/
 
 ## Como executar o projeto no Unity
 
@@ -92,6 +92,8 @@ maos de outras pessoas.
 - Assets/MeuAlfabeto.asset  banco de sinais gravados
 - RastreadorPython/     rastreador de maos, importador de dataset e avaliacao
   em base publica
+- JogoWeb/              versao do jogo para o navegador; usa o reconhecedor e a
+  camera de TesteWeb/
 - TesteWeb/             pagina do teste de reconhecimento no navegador
   (https://marcusviniciussb.github.io/ditado-estrelado-teste/)
 - TesteWeb/resultados/  resultado de cada tentativa do teste preliminar,

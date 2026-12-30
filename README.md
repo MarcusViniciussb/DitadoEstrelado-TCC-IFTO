@@ -38,8 +38,8 @@ ou PC/tablet), tempo e vidas ligados ou desligados, e espelhamento da camera.
 
 - JOGAR: quatro fases (frutas, animais, transporte e comidas) com tempo,
   vidas e pontuacao
-- APRENDA OS SINAIS: consulta do alfabeto, uma letra por vez, com o
-  desenho da mao; nas letras com movimento a sequencia e reproduzida em laco
+- APRENDA OS SINAIS: consulta do alfabeto, uma letra por vez, com uma
+  mao 3D; nas letras com movimento a animacao e reproduzida em laco
 - TREINAMENTO (protegido por senha): cadastro dos sinais
 
 ## Controles
@@ -59,10 +59,12 @@ O rastreamento usa o MediaPipe (Google) rodando localmente, sem internet.
 A webcam e lida em 1280x720. Os 21 pontos da mao vao para o Unity por UDP
 e a imagem, sem compressao, por TCP, ambos em 127.0.0.1.
 
-A classificacao das letras estaticas usa kNN (k=3) sobre os pontos
-normalizados por tamanho da mao mais os angulos das articulacoes. As
-letras com movimento sao comparadas por DTW (Dynamic Time Warping) sobre
-janelas de 1,4 segundos.
+A classificacao das letras estaticas usa kNN (k=5) sobre os pontos
+normalizados por tamanho da mao, os angulos das articulacoes e as
+distancias de contato entre os dedos, com uma regra propria para os dedos
+cruzados do R. As letras com movimento sao comparadas por DTW (Dynamic Time
+Warping) sobre janelas de 1,4 segundos e so valem com o caminho da mao
+completo.
 
 O arquivo RastreadorPython/importar_dataset.py permite enriquecer o banco
 de sinais com fotos de datasets publicos de LIBRAS, para o jogo reconhecer
@@ -73,7 +75,12 @@ maos de outras pessoas.
 - Assets/*.cs           scripts do jogo (reconhecimento, interface, fases, audio)
 - Assets/Resources/     modelos 3D usados nas fases
 - Assets/MeuAlfabeto.asset  banco de sinais gravados
-- RastreadorPython/     rastreador de maos e importador de dataset
+- RastreadorPython/     rastreador de maos, importador de dataset e avaliacao
+  em base publica
+- TesteWeb/             pagina do teste de reconhecimento no navegador
+  (https://marcusviniciussb.github.io/ditado-estrelado-teste/)
+- TesteWeb/resultados/  resultado de cada tentativa do teste preliminar,
+  sem o nome dos participantes
 
 ## Creditos
 
@@ -88,4 +95,5 @@ TCC: Especializacao em Desenvolvimento de Sistemas
 Computacionais (IFTO - Campus Araguatins), orientacao do
 Prof. Me. Rogerio Pereira de Sousa
 
-Modelos 3D: Quaternius e Kay Lousberg (licencas livres, incluidas nas pastas)
+Modelos 3D: Quaternius e Kay Lousberg (licencas livres). Frutas: Low Poly
+Fruit Pickups, de Rem Storms (Unity Asset Store, licenca propria da loja)

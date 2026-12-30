@@ -22,7 +22,7 @@ Para a melhor precisao, instale o Python 3 com mediapipe e opencv-python
 
 Tambem da para jogar no navegador, no computador ou no celular, sem instalar
 nada. A imagem da camera e analisada no proprio aparelho e nao e enviada:
-https://marcusviniciussb.github.io/ditado-estrelado-teste/jogo/
+https://ditado-estrelado.pages.dev
 
 A versao do navegador e uma adaptacao: as fases, as palavras, as regras e o
 banco de sinais sao os mesmos, mas os objetos 3D aparecem como imagens, a

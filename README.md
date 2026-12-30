@@ -13,7 +13,14 @@ precisa soletrar o nome dele fazendo os sinais do alfabeto manual de LIBRAS
 para a webcam. O jogo tem 4 fases com dificuldade crescente, sistema de
 vidas, tempo por palavra e pontuacao.
 
-## Como executar
+## Baixar o jogo pronto
+
+Os arquivos para Windows e Android estao na secao Releases deste
+repositorio. No Windows, extraia o .zip inteiro e abra DitadoEstrelado.exe.
+Para a melhor precisao, instale o Python 3 com mediapipe e opencv-python
+(comando abaixo); sem eles o jogo usa o rastreador interno.
+
+## Como executar o projeto no Unity
 
 Requisitos:
 
@@ -24,8 +31,12 @@ Requisitos:
 Passos:
 
 1. Abra a pasta do projeto no Unity Hub
-2. Abra a cena Assets/Scenes/SampleScene.unity
-3. Aperte Play. O rastreador de maos (Python) inicia sozinho em segundo
+2. As frutas nao acompanham o codigo, pois a licenca e da Unity Asset Store.
+   Obtenha la o pacote "Low Poly Fruit Pickups" (Rem Storms), importe-o e
+   mova a pasta "Low Poly Fruits" para dentro de Assets/Resources. Sem ela,
+   a fase das frutas nao mostra os objetos
+3. Abra a cena Assets/Scenes/SampleScene.unity
+4. Aperte Play. O rastreador de maos (Python) inicia sozinho em segundo
    plano. Se preferir, execute EXECUTAR_RASTREADOR.bat antes do Play.
 
 Sem o Python instalado o jogo continua funcionando com um rastreador
